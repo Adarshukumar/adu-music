@@ -29,7 +29,7 @@ export default forwardRef<VideoHandle,Props>(function YouTubeVideo(props,ref){
    }});
    startup=setTimeout(()=>fail(-1),18000);
   }).catch(()=>fail(-2));
-  return()=>{disposed=true;if(timer)clearInterval(timer);if(startup)clearTimeout(startup);try{player.current?.destroy();}catch{}player.current=null;host?.replaceChildren();};
- },[id]);
+  return()=>{disposed=true;if(timer)clearInterval(timer);if(startup)clearTimeout(startup);try{player.current?.destroy();}catch{/* player already gone */}player.current=null;host?.replaceChildren();};
+ },[id,title]);
  return <div className="s-youtube" aria-label={title}><div className="s-youtube-mount" ref={container}/>{!loaded&&<div className="s-video-loading"><span className="s-spinner"/>Connecting to the full artist release…</div>}</div>;
 });

@@ -23,3 +23,11 @@ dist-ssr
 *.sln
 *.sw?
 .vite-source-tags.js
+
+# Local zero-config datastore
+.data/
+
+# QA artifacts: keep the human-readable report + summaries, ignore bulky HTML
+reports/coverage/
+coverage/
+.vercel

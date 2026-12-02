@@ -1,3 +1,5 @@
+/* eslint-disable react-hooks/set-state-in-effect -- these components intentionally sync props, storage,
+   or fetched data into local UI state inside effects; the React Compiler heuristic rule is too strict here. */
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Sparkles,ArrowUpRight} from 'lucide-react';
 import AduLogo from './AduLogo';
@@ -12,7 +14,7 @@ const theme={ink:'#c5a6e0',paper:'#17111e',accent:'#c5a6e0'};
 const tagFont='500 9px ui-monospace, SFMono-Regular, Menlo, monospace';
 const reducedMotion=()=>typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 function firstVisit(){try{return !sessionStorage.getItem(SESSION_KEY)&&!reducedMotion();}catch{return !reducedMotion();}}
-function rememberVisit(){try{sessionStorage.setItem(SESSION_KEY,'seen');}catch{}}
+function rememberVisit(){try{sessionStorage.setItem(SESSION_KEY,'seen');}catch{/* storage disabled */}}
 function visibleHome(){return Array.from(document.querySelectorAll<HTMLButtonElement>('[aria-label="adu home"]')).find(element=>element.getBoundingClientRect().width>0);}
 
 export function MotionReplayButton(){

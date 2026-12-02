@@ -1,38 +1,90 @@
 import supabase from './db-client.js';
-import {identity,cors} from './_lib/identity.js';
-function sanitizeImage(value){
- if(typeof value!=='string')return undefined;
- const trimmed=value.trim();
- if(!trimmed)return '';
- if(trimmed.length>450000)return undefined;
- if(/^https?:\/\//i.test(trimmed)||/^data:image\/(?:jpeg|jpg|png|webp|svg\+xml);base64,/i.test(trimmed))return trimmed;
- return undefined;
+import { route } from './_lib/handler.js';
+import { identity } from './_lib/identity.js';
+import { ApiError } from './_lib/errors.js';
+import { idList, imageUrl, intId, text } from './_lib/validation.js';
+
+/** Kept as a named export for backwards compatibility and tests. */
+export function sanitizeImage(value) {
+  try {
+    return imageUrl(value);
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'IMAGE_TOO_LARGE') throw error;
+    return undefined;
+  }
 }
-export default async function handler(req,res){
- if(cors(req,res))return res.status(204).end();
- try{const owner=await identity(req);
- if(req.method==='GET'){const {data,error}=await supabase.from('lf_playlists').select('*').or(`owner.eq.${owner},owner.eq.editorial`).order('id');if(error)throw error;return res.status(200).json(data);}
- if(req.method==='POST'){
-  const name=String(req.body.name||'').trim();
-  if(!name||name.length>80)return res.status(400).json({error:'Enter a playlist name (1–80 characters).'});
-  const description=String(req.body.description||'').trim().slice(0,240)||'Your music. Your way.';
-  const image=sanitizeImage(req.body.image)??'';
-  const track_ids=Array.isArray(req.body.track_ids)?req.body.track_ids:[];
-  const {data,error}=await supabase.from('lf_playlists').insert({name,owner,description,track_ids,image}).select('*').single();
-  if(error)throw error;return res.status(201).json(data);
- }
- if(req.method==='PUT'){
-  const {id,name,description,image,track_ids}=req.body;
-  const changes={};
-  if(typeof name==='string'&&name.trim())changes.name=name.trim().slice(0,80);
-  if(typeof description==='string')changes.description=description.trim().slice(0,240)||'Your music. Your way.';
-  const cleanImg=sanitizeImage(image);
-  if(cleanImg!==undefined)changes.image=cleanImg;
-  if(Array.isArray(track_ids))changes.track_ids=track_ids;
-  const {data,error}=await supabase.from('lf_playlists').update(changes).eq('id',id).eq('owner',owner).select('*').single();
-  if(error)throw error;return res.status(200).json(data);
- }
- if(req.method==='DELETE'){const {error}=await supabase.from('lf_playlists').delete().eq('id',req.body.id).eq('owner',owner);if(error)throw error;return res.status(200).json({ok:true});}
- return res.status(405).json({error:'Method not allowed'});
- }catch(e){return res.status(500).json({error:e.message});}
+
+function playlistFields(body, { partial = false } = {}) {
+  const fields = {};
+  const name = text(body.name, { field: 'Playlist name', max: 80, required: !partial });
+  if (name !== undefined) {
+    if (!name) throw new ApiError('Enter a playlist name (1–80 characters).', { status: 400, code: 'VALIDATION_ERROR' });
+    fields.name = name;
+  }
+  const description = text(body.description, { field: 'Description', max: 240 });
+  if (description !== undefined) fields.description = description || 'Your music. Your way.';
+  const image = imageUrl(body.image);
+  if (image !== undefined) fields.image = image;
+  const trackIds = idList(body.track_ids);
+  if (trackIds !== undefined) fields.track_ids = trackIds;
+  return fields;
 }
+
+export default route({
+  async GET(req, res) {
+    const owner = await identity(req);
+    const { data, error } = await supabase
+      .from('lf_playlists')
+      .select('*')
+      .or(`owner.eq.${owner},owner.eq.editorial`)
+      .order('id');
+    if (error) throw error;
+    return res.status(200).json(data);
+  },
+
+  async POST(req, res) {
+    const owner = await identity(req);
+    const fields = playlistFields(req.body || {});
+    const { data, error } = await supabase
+      .from('lf_playlists')
+      .insert({
+        name: fields.name,
+        owner,
+        description: fields.description || 'Your music. Your way.',
+        track_ids: fields.track_ids || [],
+        image: fields.image || '',
+      })
+      .select('*')
+      .single();
+    if (error) throw error;
+    return res.status(201).json(data);
+  },
+
+  async PUT(req, res) {
+    const owner = await identity(req);
+    const body = req.body || {};
+    const id = intId(body.id);
+    const fields = playlistFields(body, { partial: true });
+    if (!Object.keys(fields).length) {
+      throw new ApiError('Nothing to update.', { status: 400, code: 'VALIDATION_ERROR' });
+    }
+    const { data, error } = await supabase
+      .from('lf_playlists')
+      .update(fields)
+      .eq('id', id)
+      .eq('owner', owner)
+      .select('*')
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw new ApiError('Playlist not found.', { status: 404, code: 'PLAYLIST_NOT_FOUND' });
+    return res.status(200).json(data);
+  },
+
+  async DELETE(req, res) {
+    const owner = await identity(req);
+    const id = intId(req.body?.id);
+    const { error } = await supabase.from('lf_playlists').delete().eq('id', id).eq('owner', owner);
+    if (error) throw error;
+    return res.status(200).json({ ok: true });
+  },
+});

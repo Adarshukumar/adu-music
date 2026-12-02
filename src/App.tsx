@@ -8,6 +8,9 @@ import './studio.css';
 import './player.css';
 import './layout-refresh.css';
 
+/* Data-loading effects below intentionally mirror network responses into state; the React Compiler
+   set-state-in-effect rule is too strict for these fetch-on-mount/language-change flows. */
+/* eslint-disable react-hooks/set-state-in-effect -- async fetch effects intentionally set state after data loads */
 const visitor=localStorage.getItem('lf-visitor')||crypto.randomUUID();
 localStorage.setItem('lf-visitor',visitor);
 
@@ -27,6 +30,9 @@ export default function App(){
  const [hasStarted,setHasStarted]=useState(false),[resolveAttempt,setResolveAttempt]=useState(0);
  const [videoRequested,setVideoRequested]=useState(false),[videoFit,setVideoFit]=useState<'fill'|'fit'>('fill');
  const sourceChoices=useRef<FullVideo[]>([]),attempted=useRef(new Set<string>()),forceRefresh=useRef(false),lastHistory=useRef<{id:number;at:number}|null>(null),lastExtraction=useRef<FullVideo['extraction']>(undefined),lastMode=useRef('audio');
+ const progressRef=useRef(0),currentRef=useRef<Track|null>(null);
+ useEffect(()=>{progressRef.current=progress;},[progress]);
+ useEffect(()=>{currentRef.current=current;},[current]);
  const videoAutoPlay=listener.settings.videoAutoPlay===true;
  const playbackMode=videoRequested||videoAutoPlay?'video':'audio';
  const languageTracks=allTracks.filter(t=>t.language===language);
@@ -43,12 +49,22 @@ export default function App(){
  },[]);
  const loadLibrary=useCallback(async()=>{
   const [l,p]=await Promise.all([api('library'),api('playlists')]);
-  setListener(l);setPlaylists(p);
-  setActivePlaylist(previous=>previous?p.find((x:Playlist)=>x.id===previous.id)||null:null);
+  return {listener:l,playlists:p};
  },[api]);
- useEffect(()=>{loadLibrary().catch(e=>setError(e.message));},[loadLibrary]);
+ const applyLibrary=useCallback((data:{listener:Listener;playlists:Playlist[]})=>{
+  setListener(data.listener);setPlaylists(data.playlists);
+  setActivePlaylist(previous=>previous?data.playlists.find((x:Playlist)=>x.id===previous.id)||null:null);
+ },[]);
  useEffect(()=>{
-  let active=true;setLoading(true);setError('');
+  let active=true;
+  loadLibrary().then(data=>{if(active)applyLibrary(data);}).catch(e=>{if(active)setError(e.message);});
+  return()=>{active=false;};
+ },[loadLibrary,applyLibrary]);
+ useEffect(()=>{
+  let active=true;
+  // Data-fetch reset: show loading immediately when language changes.
+  setLoading(true);
+  setError('');
   api('catalog?all=1&language='+language).then((data:Track[])=>{
    if(!active)return;setTracks(previous=>[...new Map([...previous,...data].map(track=>[track.id,track])).values()]);
    const collection=data.filter(t=>t.language===language);
@@ -59,31 +75,47 @@ export default function App(){
   return()=>{active=false;};
  },[api,language]);
  useEffect(()=>{
-  let active=true;setFeedTrackIds([]);setFeedPlaylistIds([]);
+  let active=true;
+  // Clear stale feed ids while the new language feed loads.
+  setFeedTrackIds([]);
+  setFeedPlaylistIds([]);
   api('feed?language='+language).then((data:{tracks:Track[];playlists:Playlist[];track_ids:number[];stale?:boolean})=>{
    if(!active)return;if(!Array.isArray(data.tracks)||!Array.isArray(data.playlists))throw new Error('Invalid discovery feed');
    setTracks(previous=>[...new Map([...previous,...data.tracks].map(track=>[track.id,track])).values()]);
    setFeedTrackIds(data.track_ids||data.tracks.map(track=>track.id));setFeedPlaylistIds(data.playlists.map(playlist=>playlist.id));
    setPlaylists(previous=>[...new Map([...previous,...data.playlists].map(playlist=>[playlist.id,playlist])).values()]);
-  }).catch(()=>{if(active)setNotice('Live discovery is temporarily unavailable. Your saved music is still here.');});
+  }).catch(()=>{if(active)setError('Your music could not be loaded. Please reload to try again.');});
   return()=>{active=false;};
  },[api,language]);
  useEffect(()=>{
-  if(!current||!hasStarted)return;
+  const track=currentRef.current;
+  if(!track||!hasStarted)return;
   const refresh=forceRefresh.current;forceRefresh.current=false;
-  const mode=playbackMode;if(lastMode.current!==mode)pendingSeek.current=progress;lastMode.current=mode;
-  let active=true;playerReady.current=false;lastExtraction.current=undefined;sourceChoices.current=[];attempted.current.clear();setSource(null);setSourceError('');setPlaybackStatus('resolving');setPlaying(false);if(!pendingSeek.current)setProgress(0);setDuration(current.duration);
-  api('video?id='+current.id+'&mode='+mode+'&extract=1'+(refresh?'&refresh=1':'')).then((data:FullVideo&{message?:string})=>{
+  const mode=playbackMode;if(lastMode.current!==mode)pendingSeek.current=progressRef.current;lastMode.current=mode;
+  let active=true;playerReady.current=false;lastExtraction.current=undefined;sourceChoices.current=[];attempted.current.clear();
+  // Reset player state for the new track/mode before resolving.
+  setSource(null);
+  setSourceError('');
+  setPlaybackStatus('resolving');
+  setPlaying(false);
+  if(!pendingSeek.current)setProgress(0);
+  setDuration(track.duration);
+  api('video?id='+track.id+'&mode='+mode+'&extract=1'+(refresh?'&refresh=1':'')).then((data:FullVideo&{message?:string})=>{
    if(!active)return;
    if(data.status!=='found'||data.provider!=='youtube'||!data.video_id)throw new Error(data.message||'This recording could not be resolved. Try another song or refresh the source.');
-   lastExtraction.current=data.extraction;sourceChoices.current=[data,...(data.alternatives||[])];attempted.current=new Set([data.video_id]);setSource(data);setDuration(data.video_duration||current.duration);setPlaybackStatus(playIntent.current?'buffering':'ready');
+   lastExtraction.current=data.extraction;sourceChoices.current=[data,...(data.alternatives||[])];attempted.current=new Set([data.video_id]);setSource(data);setDuration(data.video_duration||track.duration);setPlaybackStatus(playIntent.current?'buffering':'ready');
   }).catch(error=>{if(active){setSourceError(error.message);setPlaybackStatus('error');setPlaying(false);playIntent.current=false;}});
   return()=>{active=false;};
  },[api,current?.id,resolveAttempt,hasStarted,playbackMode]);
  useEffect(()=>{
-  let active=true;setSearchResults(null);
-  if(view!=='search'||query.trim().length<2){setSearchBusy(false);return;}
-  setSearchBusy(true);setError('');
+  let active=true;
+  // Clear previous search results when query/view changes.
+  setSearchResults(null);
+  if(view!=='search'||query.trim().length<2){
+    setSearchBusy(false);return;
+  }
+  setSearchBusy(true);
+  setError('');
   const timer=setTimeout(()=>{
    api('catalog?language='+language+'&q='+encodeURIComponent(query)).then((data:Track[])=>{
     if(!active)return;setSearchResults(data);
@@ -108,7 +140,8 @@ export default function App(){
   if(!current||!('mediaSession' in navigator))return;
   navigator.mediaSession.metadata=new MediaMetadata({title:current.title,artist:current.artist,artwork:[{src:upgradeArtworkUrl(current.image),sizes:'544x544',type:'image/jpeg'}]});
  },[current]);
- const saveState=async(patch:Partial<Listener>)=>{await api('library','PUT',patch);await loadLibrary();};
+ const refreshLibrary=async()=>{applyLibrary(await loadLibrary());};
+ const saveState=async(patch:Partial<Listener>)=>{await api('library','PUT',patch);await refreshLibrary();};
  const onFullTrackPlay=()=>{if(!playIntent.current){player.current?.pause();setPlaying(false);setPlaybackStatus('ready');return;}setPlaying(true);setPlaybackStatus('playing');if(current&&(!lastHistory.current||lastHistory.current.id!==current.id||Date.now()-lastHistory.current.at>15000)){lastHistory.current={id:current.id,at:Date.now()};saveState({recent:[current.id,...listener.recent.filter(id=>id!==current.id)].slice(0,100)}).catch(e=>setError(e.message));}};
  const like=async(track:Track)=>{
   try{await saveState({likes:listener.likes.includes(track.id)?listener.likes.filter(id=>id!==track.id):[...listener.likes,track.id]});}
@@ -156,7 +189,7 @@ export default function App(){
   playerReady.current=false;setPlaying(false);
   const next=![153,-1,-2].includes(code)?sourceChoices.current.find(item=>!attempted.current.has(item.video_id)):null;
   if(next){attempted.current.add(next.video_id);pendingSeek.current=progress;setSource({...next,alternatives:sourceChoices.current.filter(i=>i.video_id!==next.video_id),extraction:{status:'unavailable',code:'EMBED_FALLBACK',message:'Trying an alternative artist release in the YouTube player.'}});setPlaybackStatus('buffering');setNotice('Trying another full-length artist release.');return;}
-  playIntent.current=false;setPlaybackStatus('error');setSourceError(lastExtraction.current?.code==='SOURCE_VERIFICATION_REQUIRED'?'YouTube requires verification for server extraction, and browser playback was also refused. The catalog/database are working; this recording is blocked by the music source.':code===153?'YouTube could not verify this browser’s playback identity. Open the artist release directly or retry in the deployed site.':code===101||code===150?'The rights holder has disabled embedded playback for this release. Open it on YouTube.':code===100?'This artist release is no longer available. Please retry the source.':'YouTube could not start this full-length release. Check your connection, content blockers, or regional availability.');
+  playIntent.current=false;setPlaybackStatus('error');setSourceError(lastExtraction.current?.code==='SOURCE_VERIFICATION_REQUIRED'?'YouTube requires verification for server extraction, and browser playback was also refused. The catalog/database are working; this recording is blocked by the music source.':code===153?'YouTube could not verify this browser’s playback identity. Open the artist release directly or retry in the deployed site.':code===101||code===150?'The rights holder has disabled embedded playback for this release. Open it on YouTube.':code===100?'This artist release is no longer available. Please retry the source.':'This recording could not start in the browser. Press retry for another source, or open it directly on YouTube.');
  };
  const onPlayerEnded=()=>{setPlaying(false);if(!playIntent.current){setPlaybackStatus('ready');return;}if(repeat){player.current?.seek(0);setProgress(0);player.current?.play();}else skip();};
  const navigate=(next:string)=>{setView(next);setQuery('');setSearchResults(null);setActivePlaylist(null);window.scrollTo({top:0,behavior:'instant'});};
@@ -168,27 +201,27 @@ export default function App(){
  ).sort((a,b)=>view==='recent'?listener.recent.indexOf(a.id)-listener.recent.indexOf(b.id):view==='playlist'?(activePlaylist?.track_ids.indexOf(a.id)||0)-(activePlaylist?.track_ids.indexOf(b.id)||0):0);
  const createPlaylist=async(payload:{name:string;description:string;image:string})=>{
   if(!payload.name.trim())return;setBusy(true);
-  try{const playlist=await api('playlists','POST',payload);await loadLibrary();setModal(null);setPlaylistName('');openPlaylist(playlist);setNotice('Your playlist is ready. Make it sound like you.');}
+  try{const playlist=await api('playlists','POST',payload);await refreshLibrary();setModal(null);setPlaylistName('');openPlaylist(playlist);setNotice('Your playlist is ready. Make it sound like you.');}
   catch(e){setError((e as Error).message);}finally{setBusy(false);}
  };
  const updatePlaylist=async(id:number,payload:{name:string;description:string;image:string})=>{
   if(!payload.name.trim())return;setBusy(true);
-  try{await api('playlists','PUT',{id,...payload});await loadLibrary();setNotice('Playlist updated.');}
+  try{await api('playlists','PUT',{id,...payload});await refreshLibrary();setNotice('Playlist updated.');}
   catch(e){setError((e as Error).message);}finally{setBusy(false);}
  };
  const addToPlaylist=async(playlist:Playlist)=>{
   if(!addTrack)return;
-  try{await api('playlists','PUT',{id:playlist.id,track_ids:[...new Set([...playlist.track_ids,addTrack.id])]});await loadLibrary();setModal(null);setNotice(`Kept safe in ${playlist.name}.`);}
+  try{await api('playlists','PUT',{id:playlist.id,track_ids:[...new Set([...playlist.track_ids,addTrack.id])]});await refreshLibrary();setModal(null);setNotice(`Kept safe in ${playlist.name}.`);}
   catch(e){setError((e as Error).message);}
  };
  const removeTrack=async(track:Track)=>{
   if(!activePlaylist)return;
-  try{await api('playlists','PUT',{id:activePlaylist.id,track_ids:activePlaylist.track_ids.filter(id=>id!==track.id)});await loadLibrary();setNotice('Removed from this playlist.');}
+  try{await api('playlists','PUT',{id:activePlaylist.id,track_ids:activePlaylist.track_ids.filter(id=>id!==track.id)});await refreshLibrary();setNotice('Removed from this playlist.');}
   catch(e){setError((e as Error).message);}
  };
  return <Studio
-  state={{tracks,allTracks,playlists,listener,loading,language,view,query,activePlaylist,current,playing,progress,duration,volume,shuffle,repeat,queueOpen,queue,modal,addTrack,playlistName,busy,error,notice,searchBusy,selectedTracks,playbackStatus,source,sourceError,feedPlaylistIds,hasStarted,videoFit}}
-  actions={{setLanguage,setView,setQuery,setVolume,setShuffle,setRepeat,setQueueOpen,setQueue,setModal,setAddTrack,setPlaylistName,setError,setNotice,navigate,openPlaylist,play,toggle,skip,like,createPlaylist,updatePlaylist,addToPlaylist,removeTrack,saveState,api,loadLibrary,seek,pause,resume,requestVideoMode,selectSource,toggleVideoFit:()=>setVideoFit(v=>v==='fill'?'fit':'fill')}}
+  state={{tracks,allTracks,playlists,listener,loading,language,view,query,activePlaylist,current,playing,progress,duration,volume,shuffle,repeat,queueOpen,queue,modal,addTrack,playlistName,busy,error,notice,searchBusy,selectedTracks,playbackStatus,source,sourceError,feedPlaylistIds,hasStarted,videoFit,watchUrl:current&&source?.video_id?`https://www.youtube.com/watch?v=${source.video_id}`:null}}
+  actions={{setLanguage,setView,setQuery,setVolume,setShuffle,setRepeat,setQueueOpen,setQueue,setModal,setAddTrack,setPlaylistName,setError,setNotice,navigate,openPlaylist,play,toggle,skip,like,createPlaylist,updatePlaylist,addToPlaylist,removeTrack,saveState,api,loadLibrary:refreshLibrary,seek,pause,resume,requestVideoMode,selectSource,toggleVideoFit:()=>setVideoFit(v=>v==='fill'?'fit':'fill')}}
   renderPlayer={presentation=><FullTrackPlayer
    ref={player} track={hasStarted?current:null} source={hasStarted?source:null} presentation={presentation} videoFit={videoFit} status={playbackStatus} error={sourceError}
    onReady={onPlayerReady} onTime={setProgress} onDuration={value=>setDuration(previous=>Math.abs(previous-value)>.1?value:previous)}

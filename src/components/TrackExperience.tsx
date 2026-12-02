@@ -1,3 +1,5 @@
+/* eslint-disable react-hooks/set-state-in-effect -- these components intentionally sync props, storage,
+   or fetched data into local UI state inside effects; the React Compiler heuristic rule is too strict here. */
 import {useState,useEffect,useLayoutEffect,useMemo,useRef} from 'react';
 import {motion} from 'framer-motion';
 import gsap from 'gsap';
@@ -12,10 +14,11 @@ export default function TrackExperience({track,initialTab:tab,progress,duration,
  const [lyrics,setLyrics]=useState<Lyrics|null>(null),[lyricsBusy,setLyricsBusy]=useState(true),[lyricsError,setLyricsError]=useState(''),[retry,setRetry]=useState(0),[timing,setTiming]=useState(false),[follow,setFollow]=useState(true),[offset,setOffset]=useState(0);
  const [showCinemaLyrics,setShowCinemaLyrics]=useState(true),[pickerOpen,setPickerOpen]=useState(false);
  const rootRef=useRef<HTMLElement>(null),artRef=useRef<HTMLDivElement>(null),lyricsPaneRef=useRef<HTMLDivElement>(null);
- const lyricScroll=useRef<HTMLDivElement>(null),lastLine=useRef(-1),resumeFollow=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),closeRef=useRef(onClose);closeRef.current=onClose;
+ const lyricScroll=useRef<HTMLDivElement>(null),lastLine=useRef(-1),resumeFollow=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),closeRef=useRef(onClose);
+ useEffect(()=>{closeRef.current=onClose;},[onClose]);
  const lines=useMemo(()=>parseLrc(lyrics?.synced||''),[lyrics]);
  const offsetKey=`lf-lyric-timing:${track.id}:${source?.video_id||'pending'}`;
- const updateTiming=(value:number)=>{if(!Number.isFinite(value))return;const next=Math.max(-track.duration,Math.min(track.duration,value));setOffset(next);lastLine.current=-1;setFollow(true);try{localStorage.setItem(offsetKey,JSON.stringify({offset:next}));}catch{}};
+ const updateTiming=(value:number)=>{if(!Number.isFinite(value))return;const next=Math.max(-track.duration,Math.min(track.duration,value));setOffset(next);lastLine.current=-1;setFollow(true);try{localStorage.setItem(offsetKey,JSON.stringify({offset:next}));}catch{/* storage unavailable */}};
  useEffect(()=>{try{const saved=JSON.parse(localStorage.getItem(offsetKey)||'null');setOffset(Number.isFinite(saved?.offset)?saved.offset:0);}catch{setOffset(0);}lastLine.current=-1;setFollow(true);},[offsetKey]);
  useEffect(()=>{setPickerOpen(false);},[track.id,tab]);
  const position=progress+offset;
