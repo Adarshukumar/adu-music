@@ -1,23 +1,31 @@
 import supabase from './db-client.js';
 import { route } from './_lib/handler.js';
 import { ApiError } from './_lib/errors.js';
-import { browseClient, musicSearch, songFromItem, isJunkTrack, officialRank, resizeThumb } from './_lib/innertube.js';
+import { browseClient, musicSearch, songFromItem, isJunkTrack, officialRank, resizeThumb, withBudget } from './_lib/innertube.js';
 import { saveDiscovered } from './_lib/catalog-store.js';
-import { LANGUAGES } from './catalog.js';
+import { LANGUAGES } from './_lib/languages.js';
 
 const active = new Map();
+/** Last enrichment attempt per language, to avoid hammering a failing upstream. */
+const lastAttempt = new Map();
 
 export function playlistFromItem(item) {
-  const remoteId = String(item.id || item.endpoint?.payload?.browseId || '');
+  const flat = String(item.source_url || '').match(/[?&]list=([\w-]+)/)?.[1];
+  const remoteId = String(item.id || item.remote_id || flat || item.endpoint?.payload?.browseId || '');
   const name = String(item.title?.text || item.title || '').trim();
   if (!/^(?:VL)?(?:PL|RD|OL|UU)[\w-]{8,}$/.test(remoteId) || !name) return null;
   const rawImg =
-    item.thumbnail?.contents?.[0]?.url || item.thumbnail?.[0]?.url || item.thumbnails?.[0]?.url || '';
+    item.image ||
+    item.thumbnail?.contents?.[0]?.url ||
+    item.thumbnail?.[0]?.url ||
+    item.thumbnails?.[0]?.url ||
+    '';
   return {
     remote_id: remoteId,
     name,
     description:
-      'YouTube Music · ' + String(item.subtitle?.text || item.subtitle || item.author?.name || 'Curated music discovery'),
+      'YouTube Music · ' +
+      String(item.subtitle?.text || item.subtitle || item.author?.name || item.channel?.name || 'Curated music discovery'),
     image: resizeThumb(rawImg, 544),
   };
 }
@@ -29,37 +37,42 @@ async function refreshFeed(language, known = {}) {
   ]);
   if (stored.error || existing.error) throw stored.error || existing.error;
 
-  const client = await browseClient();
   let candidates = [];
+  // Primary path: search YouTube Music directly. It is one bounded call, so a
+  // broken home feed or playlist browse cannot strand the refresh the way it
+  // used to (that path needed two sequential network round-trips to succeed).
   try {
-    if (language === 'English') {
-      const home = await client.music.getHomeFeed();
-      candidates = (home.sections || []).flatMap((section) => section.contents || []).map(playlistFromItem).filter(Boolean);
-    } else {
-      const search = await client.music.search(language + ' official hits', { type: 'playlist' });
-      candidates = (search.playlists?.contents || search.contents?.flatMap((section) => section.contents || []) || [])
-        .map(playlistFromItem)
-        .filter(Boolean);
-    }
+    const search = await withBudget(
+      musicSearch(language + ' official songs', { type: 'playlist' }),
+      10000,
+      'Playlist search'
+    );
+    candidates = search.map(playlistFromItem).filter(Boolean);
   } catch (error) {
-    console.warn('Music home:', error.message);
+    console.warn('Playlist search:', error.message);
   }
-  if (!candidates.length) {
+
+  // Optional extra: the home feed mixes in fresher editorial playlists.
+  if (candidates.length < 2) {
     try {
-      const search = await client.music.search(language + ' official music playlists', { type: 'playlist' });
-      candidates = (search.playlists?.contents || search.contents?.flatMap((section) => section.contents || []) || [])
-        .map(playlistFromItem)
-        .filter(Boolean);
+      const client = await browseClient();
+      const home = await withBudget(client.music.getHomeFeed(), 8000, 'Music home');
+      candidates = candidates.concat(
+        (home.sections || []).flatMap((section) => section.contents || []).map(playlistFromItem).filter(Boolean)
+      );
     } catch (error) {
-      console.warn('Playlist discovery:', error.message);
+      console.warn('Music home:', error.message);
     }
   }
+
+  if (!candidates.length) return [];
+  const client = await browseClient();
 
   candidates = [...new Map(candidates.map((item) => [item.remote_id, item])).values()].slice(0, 3);
   const remote = await Promise.all(
     candidates.map(async (playlist) => {
       try {
-        const page = await client.music.getPlaylist(playlist.remote_id);
+        const page = await withBudget(client.music.getPlaylist(playlist.remote_id), 10000, 'Playlist items');
         const raw = (page.items || page.contents || []).map((item) => songFromItem(item)).filter(Boolean);
         const clean = raw.filter((item) => !isJunkTrack(item));
         const songs = (clean.length ? clean : raw)
@@ -116,42 +129,84 @@ async function refreshFeed(language, known = {}) {
   return payload;
 }
 
+/**
+ * Serve the saved catalogue for a language.
+ *
+ * This is the always-available answer: it needs no network, no credentials and
+ * no writable storage. Discovery enrichment happens separately and can never
+ * take this away from the listener.
+ */
+async function savedFeed(language) {
+  const [tracks, playlists] = await Promise.all([
+    supabase.from('lf_tracks').select('*').eq('language', language).order('id').limit(60),
+    supabase.from('lf_playlists').select('*').eq('owner', 'editorial').order('id').limit(6),
+  ]);
+  const rows = Array.isArray(tracks.data) ? tracks.data : [];
+  if (!rows.length && tracks.error) throw tracks.error;
+  return {
+    tracks: rows,
+    playlists: Array.isArray(playlists.data) ? playlists.data : [],
+    track_ids: rows.map((track) => track.id),
+    provider: 'Saved catalogue',
+    language,
+    cached: true,
+  };
+}
+
 export default route({
   async GET(req, res) {
     const language = LANGUAGES.includes(req.query.language) ? req.query.language : 'English';
+    const allowRefresh = req.query.refresh === '1';
+
+    // 1. Fresh discovery cache (1h) — instant and free.
     let previous = null;
     try {
       const cached = await supabase.from('lf_feed_cache').select('*').eq('language', language).maybeSingle();
       if (cached.error) throw cached.error;
-      previous = cached.data;
-      if (previous && Date.now() - new Date(previous.fetched_at).getTime() < 3600000 && req.query.refresh !== '1') {
+      previous = cached.data || null;
+      if (previous && !allowRefresh && Date.now() - new Date(previous.fetched_at).getTime() < 3600000) {
         return res.status(200).json({ ...previous.payload, cached: true });
       }
+    } catch {
+      /* cache is an optimisation, never a dependency */
+    }
+
+    // 2. Saved catalogue — the guaranteed answer. Serve it immediately while
+    //    discovery (which needs the public internet) refreshes in the
+    //    background, so the UI never waits on or depends on YouTube.
+    const saved = await savedFeed(language);
+    if (saved.tracks.length) {
+      res.setHeader('X-Feed-Source', 'saved-catalogue');
+      // Only attempt enrichment if the last try was a while ago, so a broken
+      // upstream is not contacted on every request (and never holds the process
+      // open with pointless retries).
+      const last = lastAttempt.get(language) || 0;
+      if (!active.has(language) && Date.now() - last > 60000) {
+        lastAttempt.set(language, Date.now());
+        active.set(
+          language,
+          refreshFeed(language, previous?.payload)
+            .catch((error) => console.warn('Feed refresh skipped:', error.message))
+            .finally(() => active.delete(language))
+        );
+      }
+      return res.status(200).json(saved);
+    }
+
+    // 3. Nothing saved for this language yet: discovery is the only source.
+    try {
       if (!active.has(language)) {
         active.set(
           language,
           refreshFeed(language, previous?.payload).finally(() => active.delete(language))
         );
       }
-      return res.status(200).json(await active.get(language));
+      const payload = await active.get(language);
+      res.setHeader('X-Feed-Source', 'discovery');
+      return res.status(200).json(payload);
     } catch (error) {
       console.warn('Feed:', error.message);
-      if (previous) return res.status(200).json({ ...previous.payload, cached: true, stale: true });
-      const [tracks, playlists] = await Promise.all([
-        supabase.from('lf_tracks').select('*').eq('language', language).order('id').limit(60),
-        supabase.from('lf_playlists').select('*').eq('owner', 'editorial').order('id').limit(6),
-      ]);
-      if (!tracks.error && tracks.data?.length) {
-        return res.status(200).json({
-          tracks: tracks.data,
-          playlists: playlists.data || [],
-          track_ids: tracks.data.map((track) => track.id),
-          provider: 'Saved catalog',
-          language,
-          cached: true,
-          stale: true,
-        });
-      }
+      if (previous?.payload) return res.status(200).json({ ...previous.payload, cached: true, stale: true });
       throw new ApiError('Discovery is temporarily unavailable. Your saved library has not changed.', {
         status: 503,
         code: 'DISCOVERY_UNAVAILABLE',

@@ -1,0 +1,466 @@
+{
+  "generated_at": "2026-12-02T00:00:00.000Z",
+  "source": "curated seed (YouTube-verified recordings)",
+  "tracks": [
+    {
+      "id": 1,
+      "title": "Kesariya",
+      "artist": "Arijit Singh",
+      "album": "Brahmastra",
+      "duration": 268,
+      "language": "Hindi",
+      "image": "https://i.ytimg.com/vi/BddP6PYo2gs/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=BddP6PYo2gs",
+      "audio": ""
+    },
+    {
+      "id": 2,
+      "title": "Tum Hi Ho",
+      "artist": "Arijit Singh",
+      "album": "Aashiqui 2",
+      "duration": 262,
+      "language": "Hindi",
+      "image": "https://i.ytimg.com/vi/Umqb9KENgmk/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=Umqb9KENgmk",
+      "audio": ""
+    },
+    {
+      "id": 3,
+      "title": "Channa Mereya",
+      "artist": "Arijit Singh",
+      "album": "Ae Dil Hai Mushkil",
+      "duration": 289,
+      "language": "Hindi",
+      "image": "https://i.ytimg.com/vi/284Ov7ysmfA/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=284Ov7ysmfA",
+      "audio": ""
+    },
+    {
+      "id": 4,
+      "title": "Apna Bana Le",
+      "artist": "Arijit Singh",
+      "album": "Bhediya",
+      "duration": 261,
+      "language": "Hindi",
+      "image": "https://i.ytimg.com/vi/ElZfdU54Cp8/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=ElZfdU54Cp8",
+      "audio": ""
+    },
+    {
+      "id": 5,
+      "title": "Raataan Lambiyan",
+      "artist": "Jubin Nautiyal",
+      "album": "Shershaah",
+      "duration": 230,
+      "language": "Hindi",
+      "image": "https://i.ytimg.com/vi/gvyUuxdRdR4/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=gvyUuxdRdR4",
+      "audio": ""
+    },
+    {
+      "id": 6,
+      "title": "Kun Faya Kun",
+      "artist": "A. R. Rahman",
+      "album": "Rockstar",
+      "duration": 471,
+      "language": "Hindi",
+      "image": "https://i.ytimg.com/vi/T94PHkuydcw/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=T94PHkuydcw",
+      "audio": ""
+    },
+    {
+      "id": 7,
+      "title": "Tera Hone Laga Hoon",
+      "artist": "Atif Aslam",
+      "album": "Ajab Prem Ki Ghazab Kahani",
+      "duration": 299,
+      "language": "Hindi",
+      "image": "https://i.ytimg.com/vi/rTuxUAuJRyY/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=rTuxUAuJRyY",
+      "audio": ""
+    },
+    {
+      "id": 8,
+      "title": "Tujh Mein Rab Dikhta Hai",
+      "artist": "Roop Kumar Rathod",
+      "album": "Rab Ne Bana Di Jodi",
+      "duration": 282,
+      "language": "Hindi",
+      "image": "https://i.ytimg.com/vi/qoq8B8ThgEM/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=qoq8B8ThgEM",
+      "audio": ""
+    },
+    {
+      "id": 9,
+      "title": "Dil Jhoom",
+      "artist": "Arijit Singh",
+      "album": "Gadar 2",
+      "duration": 321,
+      "language": "Hindi",
+      "image": "https://i.ytimg.com/vi/BsqrmY91nUQ/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=BsqrmY91nUQ",
+      "audio": ""
+    },
+    {
+      "id": 10,
+      "title": "Aavan Jaavan",
+      "artist": "Arijit Singh",
+      "album": "WAR 2",
+      "duration": 240,
+      "language": "Hindi",
+      "image": "https://i.ytimg.com/vi/enjkcCdAlXc/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=enjkcCdAlXc",
+      "audio": ""
+    },
+    {
+      "id": 11,
+      "title": "Butta Bomma",
+      "artist": "Armaan Malik",
+      "album": "Ala Vaikunthapurramuloo",
+      "duration": 194,
+      "language": "Telugu",
+      "image": "https://i.ytimg.com/vi/zXWJLEE7LeI/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=zXWJLEE7LeI",
+      "audio": ""
+    },
+    {
+      "id": 12,
+      "title": "Kurchi Madathapetti",
+      "artist": "Sri Krishna",
+      "album": "Guntur Kaaram",
+      "duration": 283,
+      "language": "Telugu",
+      "image": "https://i.ytimg.com/vi/gh3FyLT7WVg/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=gh3FyLT7WVg",
+      "audio": ""
+    },
+    {
+      "id": 13,
+      "title": "Neno Butterfly",
+      "artist": "G. V. Prakash Kumar",
+      "album": "Vishwanath and Sons",
+      "duration": 246,
+      "language": "Telugu",
+      "image": "https://i.ytimg.com/vi/9dV6Hl2u3vM/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=9dV6Hl2u3vM",
+      "audio": ""
+    },
+    {
+      "id": 14,
+      "title": "Ranu Bombai Ki Ranu",
+      "artist": "Ramu Rathod",
+      "album": "Ranu Bombai Ki Ranu",
+      "duration": 272,
+      "language": "Telugu",
+      "image": "https://i.ytimg.com/vi/2voCBpYfFI4/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=2voCBpYfFI4",
+      "audio": ""
+    },
+    {
+      "id": 15,
+      "title": "Anuvanuvuu",
+      "artist": "Arijit Singh",
+      "album": "Om Bheem Bush",
+      "duration": 212,
+      "language": "Telugu",
+      "image": "https://i.ytimg.com/vi/E7ww8Xowydc/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=E7ww8Xowydc",
+      "audio": ""
+    },
+    {
+      "id": 16,
+      "title": "Nijame Ne Chebutunna",
+      "artist": "Sid Sriram",
+      "album": "Ooru Peru Bhairavakona",
+      "duration": 214,
+      "language": "Telugu",
+      "image": "https://i.ytimg.com/vi/8FOG4vhc8q8/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=8FOG4vhc8q8",
+      "audio": ""
+    },
+    {
+      "id": 17,
+      "title": "Samajavaragamana",
+      "artist": "Sid Sriram",
+      "album": "Ala Vaikunthapurramuloo",
+      "duration": 232,
+      "language": "Telugu",
+      "image": "https://i.ytimg.com/vi/Gt8bAt3F0OQ/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=Gt8bAt3F0OQ",
+      "audio": ""
+    },
+    {
+      "id": 18,
+      "title": "Naatu Naatu",
+      "artist": "Rahul Sipligunj",
+      "album": "RRR",
+      "duration": 214,
+      "language": "Telugu",
+      "image": "https://i.ytimg.com/vi/OsU0CGZoV8E/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=OsU0CGZoV8E",
+      "audio": ""
+    },
+    {
+      "id": 19,
+      "title": "Ala Bolelo",
+      "artist": "Anirudh Ravichander",
+      "album": "Jailer 2",
+      "duration": 241,
+      "language": "Tamil",
+      "image": "https://i.ytimg.com/vi/BDLqVhpPYTw/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=BDLqVhpPYTw",
+      "audio": ""
+    },
+    {
+      "id": 20,
+      "title": "Pavazha Malli",
+      "artist": "Sai Abhyankkar",
+      "album": "Pavazha Malli",
+      "duration": 309,
+      "language": "Tamil",
+      "image": "https://i.ytimg.com/vi/b68HETiNO98/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=b68HETiNO98",
+      "audio": ""
+    },
+    {
+      "id": 21,
+      "title": "Mayile",
+      "artist": "A. R. Rahman",
+      "album": "Moonwalk",
+      "duration": 273,
+      "language": "Tamil",
+      "image": "https://i.ytimg.com/vi/6BbMethJZKo/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=6BbMethJZKo",
+      "audio": ""
+    },
+    {
+      "id": 22,
+      "title": "Vibe Venuma",
+      "artist": "Hiphop Tamizha",
+      "album": "Meesaya Murukku 2",
+      "duration": 168,
+      "language": "Tamil",
+      "image": "https://i.ytimg.com/vi/jA0gY6P-qmw/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=jA0gY6P-qmw",
+      "audio": ""
+    },
+    {
+      "id": 23,
+      "title": "Raga of Revenge",
+      "artist": "Anirudh Ravichander",
+      "album": "DC",
+      "duration": 132,
+      "language": "Tamil",
+      "image": "https://i.ytimg.com/vi/5_ndZJp-HJg/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=5_ndZJp-HJg",
+      "audio": ""
+    },
+    {
+      "id": 24,
+      "title": "Rowdy Baby",
+      "artist": "Dhee",
+      "album": "Maari 2",
+      "duration": 253,
+      "language": "Tamil",
+      "image": "https://i.ytimg.com/vi/x6-8Ml6BhKU/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=x6-8Ml6BhKU",
+      "audio": ""
+    },
+    {
+      "id": 25,
+      "title": "Why This Kolaveri Di",
+      "artist": "Dhanush",
+      "album": "3",
+      "duration": 260,
+      "language": "Tamil",
+      "image": "https://i.ytimg.com/vi/YR12dY1Lk2g/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=YR12dY1Lk2g",
+      "audio": ""
+    },
+    {
+      "id": 26,
+      "title": "Arabic Kuthu",
+      "artist": "Anirudh Ravichander",
+      "album": "Beast",
+      "duration": 220,
+      "language": "Tamil",
+      "image": "https://i.ytimg.com/vi/KUN5Uf9mObQ/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=KUN5Uf9mObQ",
+      "audio": ""
+    },
+    {
+      "id": 27,
+      "title": "Perfect",
+      "artist": "Ed Sheeran",
+      "album": "Divide",
+      "duration": 263,
+      "language": "English",
+      "image": "https://i.ytimg.com/vi/2Vv-BfVoq4g/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=2Vv-BfVoq4g",
+      "audio": ""
+    },
+    {
+      "id": 28,
+      "title": "Blinding Lights",
+      "artist": "The Weeknd",
+      "album": "After Hours",
+      "duration": 200,
+      "language": "English",
+      "image": "https://i.ytimg.com/vi/4NRXx6U8ABQ/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=4NRXx6U8ABQ",
+      "audio": ""
+    },
+    {
+      "id": 29,
+      "title": "Levitating",
+      "artist": "Dua Lipa",
+      "album": "Future Nostalgia",
+      "duration": 203,
+      "language": "English",
+      "image": "https://i.ytimg.com/vi/TUVcZfQe-Kw/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=TUVcZfQe-Kw",
+      "audio": ""
+    },
+    {
+      "id": 30,
+      "title": "As It Was",
+      "artist": "Harry Styles",
+      "album": "Harry's House",
+      "duration": 167,
+      "language": "English",
+      "image": "https://i.ytimg.com/vi/H5v3kku4y6Q/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=H5v3kku4y6Q",
+      "audio": ""
+    },
+    {
+      "id": 31,
+      "title": "Shape of You",
+      "artist": "Ed Sheeran",
+      "album": "Divide",
+      "duration": 233,
+      "language": "English",
+      "image": "https://i.ytimg.com/vi/JGwWNGJdvx8/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=JGwWNGJdvx8",
+      "audio": ""
+    },
+    {
+      "id": 32,
+      "title": "Flowers",
+      "artist": "Miley Cyrus",
+      "album": "Endless Summer Vacation",
+      "duration": 200,
+      "language": "English",
+      "image": "https://i.ytimg.com/vi/G7KNmW9a75Y/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=G7KNmW9a75Y",
+      "audio": ""
+    },
+    {
+      "id": 33,
+      "title": "Manchild",
+      "artist": "Sabrina Carpenter",
+      "album": "Manchild",
+      "duration": 237,
+      "language": "English",
+      "image": "https://i.ytimg.com/vi/aSugSGCC12I/hqdefault.jpg",
+      "source_url": "https://www.youtube.com/watch?v=aSugSGCC12I",
+      "audio": ""
+    }
+  ],
+  "playlists": [
+    {
+      "id": 1,
+      "name": "Late Night Hindi",
+      "description": "Mellow Hindi songs for quiet hours.",
+      "image": "",
+      "owner": "editorial",
+      "remote_id": null,
+      "track_ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "id": 2,
+      "name": "South Indian Hits",
+      "description": "Telugu and Tamil favourites.",
+      "image": "",
+      "owner": "editorial",
+      "remote_id": null,
+      "track_ids": [
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26
+      ]
+    },
+    {
+      "id": 3,
+      "name": "English Essentials",
+      "description": "Pop anthems worth repeating.",
+      "image": "",
+      "owner": "editorial",
+      "remote_id": null,
+      "track_ids": [
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Arijit Singh Radio",
+      "description": "The voice of modern Bollywood.",
+      "image": "",
+      "owner": "editorial",
+      "remote_id": null,
+      "track_ids": [
+        1,
+        2,
+        3,
+        4,
+        9,
+        10,
+        15
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Anirudh & Tamil Mass",
+      "description": "High-energy Tamil chartbusters.",
+      "image": "",
+      "owner": "editorial",
+      "remote_id": null,
+      "track_ids": [
+        19,
+        23,
+        26,
+        20,
+        21,
+        22
+      ]
+    }
+  ]
+}

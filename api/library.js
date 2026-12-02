@@ -35,10 +35,20 @@ export default route({
     const recent = idList(body.recent, { max: 100 });
     const nextSettings = settings(body.settings);
 
-    const changes = { owner, updated_at: new Date().toISOString() };
+    // A patch only carries the fields the client changed. Merge with the stored
+    // listener so liking a track cannot wipe the play history (or settings).
+    const current = await readListener(owner);
+    const changes = {
+      owner,
+      updated_at: new Date().toISOString(),
+      likes: current.likes || [],
+      recent: current.recent || [],
+      settings: current.settings || DEFAULT_SETTINGS,
+    };
     if (likes !== undefined) changes.likes = likes;
     if (recent !== undefined) changes.recent = recent;
     if (nextSettings !== undefined) changes.settings = nextSettings;
+    if (current.id !== undefined) changes.id = current.id;
 
     const { data, error } = await supabase.from('lf_listeners').upsert(changes).select('*').single();
     if (error) throw error;

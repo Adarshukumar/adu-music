@@ -94,6 +94,20 @@ describe('zero-configuration library', () => {
     expect((res.body as { recent: number[] }).recent).toEqual([2, 1]);
   });
 
+  it('merges partial updates instead of dropping untouched fields', async () => {
+    // Liking a track must not erase the play history, and changing settings must
+    // not erase either. This was a real data-loss bug on the live site.
+    await callRoute('../../api/library.js', { method: 'PUT', headers: listener, body: { likes: [4] } });
+    await callRoute('../../api/library.js', { method: 'PUT', headers: listener, body: { recent: [6] } });
+    await callRoute('../../api/library.js', {
+      method: 'PUT',
+      headers: listener,
+      body: { settings: { quality: 'High', crossfade: true } },
+    });
+    const res = await callRoute('../../api/library.js', { headers: listener });
+    expect(res.body).toMatchObject({ likes: [4], recent: [6], settings: { quality: 'High', crossfade: true } });
+  });
+
   it('keeps libraries separate per listener', async () => {
     const other = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
     await callRoute('../../api/library.js', { method: 'PUT', headers: listener, body: { likes: [7] } });
@@ -141,6 +155,27 @@ describe('zero-configuration library', () => {
     expect(removed.statusCode).toBe(200);
     const after = await callRoute('../../api/playlists.js', { headers: listener });
     expect((after.body as { id: number }[]).some((item) => item.id === playlist.id)).toBe(false);
+  });
+
+  it('adds and removes tracks without disturbing the rest of the playlist', async () => {
+    const created = await callRoute('../../api/playlists.js', {
+      method: 'POST',
+      headers: listener,
+      body: { name: 'Road trip', description: '', image: '' },
+    });
+    const playlist = created.body as { id: number };
+    const add = (trackIds: number[]) =>
+      callRoute('../../api/playlists.js', { method: 'PUT', headers: listener, body: { id: playlist.id, track_ids: trackIds } });
+    expect((await add([1])).body).toMatchObject({ track_ids: [1] });
+    expect((await add([1, 2, 3])).body).toMatchObject({ track_ids: [1, 2, 3] });
+    expect((await add([2, 3])).body).toMatchObject({ track_ids: [2, 3] });
+    // A rename must keep the tracks.
+    const renamed = await callRoute('../../api/playlists.js', {
+      method: 'PUT',
+      headers: listener,
+      body: { id: playlist.id, name: 'Long drive', description: '', image: '' },
+    });
+    expect(renamed.body).toMatchObject({ name: 'Long drive', track_ids: [2, 3] });
   });
 
   it('refuses to edit editorial playlists', async () => {
@@ -195,7 +230,11 @@ describe('zero-configuration catalog', () => {
 
   it('serves the whole catalog with all=1', async () => {
     const res = await callRoute('../../api/catalog.js', { query: { cached: '1', all: '1' } });
-    expect((res.body as unknown[]).length).toBe(20);
+    const rows = res.body as { language: string }[];
+    // Every curated language must be represented; the exact size grows as the
+    // shipped catalogue grows, so assert coverage rather than a fixed count.
+    expect(rows.length).toBeGreaterThanOrEqual(20);
+    expect(new Set(rows.map((row) => row.language))).toEqual(new Set(['English', 'Hindi', 'Telugu', 'Tamil']));
   });
 });
 
@@ -226,7 +265,11 @@ describe('zero-configuration media routes', () => {
   it('reports diagnostics for the active driver', async () => {
     const res = await callRoute('../../api/diagnostics.js');
     expect(res.statusCode).toBe(200);
-    expect(res.body).toMatchObject({ database: { status: 'ok', driver: 'local-json' } });
-    expect((res.body as { database: { tracks: number } }).database.tracks).toBe(20);
+    expect(res.body).toMatchObject({ database: { status: 'ok' } });
+    const database = (res.body as { database: { driver: string; tracks: number; localStore: { driver: string; persistence: string } } })
+      .database;
+    expect(database.tracks).toBeGreaterThan(0);
+    expect(['local-memory', 'local-json']).toContain(database.driver);
+    expect(database.localStore.persistence).toBeTruthy();
   });
 });

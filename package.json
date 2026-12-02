@@ -18,7 +18,8 @@
     "start": "npm run build && node server.mjs",
     "report": "node scripts/report.mjs",
     "lint:json": "eslint . -f json -o reports/eslint.json",
-    "qa": "mkdir -p reports && npm run lint:json && npm run test:coverage && npm run report"
+    "qa": "mkdir -p reports && npm run lint:json && npm run test:coverage && npm run report",
+    "catalog:pull": "node scripts/pull-catalog.mjs"
   },
   "engines": {
     "node": ">=20"

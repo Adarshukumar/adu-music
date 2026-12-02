@@ -1,111 +1,104 @@
 /**
- * Zero-configuration, in-process fallback store.
- * ----------------------------------------------
- * adu is a personal music space, not a multi-tenant SaaS. Deployments that do
- * not have Supabase credentials should still be able to browse, search, play,
- * like, build playlists and read history — so this module emulates exactly the
- * slice of the Supabase client the API uses, backed by files on disk.
+ * Zero-configuration store.
+ * -------------------------
+ * adu is a personal music space, not a multi-tenant SaaS. Deployments without
+ * Supabase credentials must still browse, search, play, like, build playlists
+ * and keep history — so this module emulates exactly the slice of the Supabase
+ * client the API uses.
  *
- * Design notes
- *  - Storage: one JSON document per table in `DATA_DIR` (default `.data/`).
- *    On Vercel the writable path is /tmp, so state is per-instance and
- *    ephemeral; that is intentional, and the moment real Supabase credentials
- *    are present this store is never constructed.
- *  - Concurrency: mutations are serialised through a single promise chain so
- *    concurrent requests cannot interleave read/modify/write cycles.
- *  - Contract: returns `{ data, error, count }` shapes identical to
- *    @supabase/supabase-js, including chained filters and single/maybeSingle.
+ * Two layers, on purpose:
+ *
+ *  1. An in-memory Map that is always the source of truth for the running
+ *     instance. It never throws, never needs a writable filesystem, and is
+ *     fully populated at import time.
+ *  2. Optional disk persistence in `DATA_DIR`, best effort. Serverless
+ *     filesystems are read-only apart from /tmp and can be cold, so a failed
+ *     write must never break a request. On Vercel we deliberately run
+ *     memory-only: instances are short-lived and a shared file would be stale.
+ *
+ * Contract: `{ data, error, count }` shapes identical to
+ * @supabase/supabase-js, including chained filters and single/maybeSingle.
  */
-import { mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import catalogDocument from '../data/catalog.json' with { type: 'json' };
 
+/** Tables emulated by the in-process store. */
 const TABLES = ['lf_tracks', 'lf_listeners', 'lf_playlists', 'lf_media', 'lf_feed_cache'];
 
-/** Default catalogue so a fresh deployment is never an empty page. */
+/** Starter catalogue, replaced in place by the shipped JSON document. */
+const seedDocument = { tracks: [], playlists: [] };
+
+function hydrateSeed(document) {
+  if (!document || !Array.isArray(document.tracks)) return;
+  if (Array.isArray(document.tracks)) seedDocument.tracks = document.tracks;
+  if (Array.isArray(document.playlists)) seedDocument.playlists = document.playlists;
+}
+
 function seedTracks() {
-  const rows = [
-    ['Kesariya', 'Arijit Singh', 'Brahmastra', 268, 'Hindi', 'dQw4w9WgXcQ'],
-    ['Tum Hi Ho', 'Arijit Singh', 'Aashiqui 2', 262, 'Hindi', 'Umqb9KENgmk'],
-    ['Channa Mereya', 'Arijit Singh', 'Ae Dil Hai Mushkil', 289, 'Hindi', '284Ov7ysmfA'],
-    ['Apna Bana Le', 'Arijit Singh', 'Bhediya', 261, 'Hindi', 'ElZfdU54Cp8'],
-    ['Raataan Lambiyan', 'Jubin Nautiyal', 'Shershaah', 230, 'Hindi', 'gvyUuxdRdR4'],
-    ['Tera Hone Laga Hoon', 'Atif Aslam', 'Ajab Prem Ki Ghazab Kahani', 273, 'Hindi', 'rTuxQ4pJfBk'],
-    ['Kun Faya Kun', 'A. R. Rahman', 'Rockstar', 471, 'Hindi', 'T94PHkuydcw'],
-    ['Tujh Mein Rab Dikhta Hai', 'Roop Kumar Rathod', 'Rab Ne Bana Di Jodi', 270, 'Hindi', 'qoX6wLb2Mxs'],
-    ['Butta Bomma', 'Armaan Malik', 'Ala Vaikunthapurramuloo', 217, 'Telugu', '2mDCeY6nQOI'],
-    ['Samajavaragamana', 'Sid Sriram', 'Ala Vaikunthapurramuloo', 232, 'Telugu', 'Gt8bAt3F0OQ'],
-    ['Naatu Naatu', 'Rahul Sipligunj', 'RRR', 214, 'Telugu', 'OsU0CGZoV8E'],
-    ['Rowdy Baby', 'Dhee', 'Maari 2', 253, 'Tamil', 'x6-8Ml6BhKU'],
-    ['Why This Kolaveri Di', 'Dhanush', '3', 260, 'Tamil', 'YR12dY1Lk2g'],
-    ['Arabic Kuthu', 'Anirudh Ravichander', 'Beast', 220, 'Tamil', 'KUN5Uf9mObQ'],
-    ['Perfect', 'Ed Sheeran', 'Divide', 263, 'English', '2Vv-BfVoq4g'],
-    ['Blinding Lights', 'The Weeknd', 'After Hours', 200, 'English', '4NRXx6U8ABQ'],
-    ['Levitating', 'Dua Lipa', 'Future Nostalgia', 203, 'English', 'TUVcZfQe-Kw'],
-    ['As It Was', 'Harry Styles', "Harry's House", 167, 'English', 'H5v3kku4y6Q'],
-    ['Shape of You', 'Ed Sheeran', 'Divide', 233, 'English', 'JGwWNGJdvx8'],
-    ['Flowers', 'Miley Cyrus', 'Endless Summer Vacation', 200, 'English', 'G7KNmW9a75Y'],
-  ];
-  return rows.map(([title, artist, album, duration, language, video], index) => ({
-    id: index + 1,
-    title,
-    artist,
-    image: `https://i.ytimg.com/vi/${video}/hqdefault.jpg`,
-    audio: '',
-    duration,
-    language,
-    source_url: `https://www.youtube.com/watch?v=${video}`,
-    album,
-  }));
+  return seedDocument.tracks.map((track) => ({ ...track }));
 }
 
 function seedPlaylists() {
-  const picks = [
-    ['Late Night Hindi', 'Mellow Hindi songs for quiet hours.', [1, 2, 3, 4]],
-    ['South Indian Hits', 'Telugu and Tamil favourites.', [9, 10, 11, 12, 13, 14]],
-    ['English Essentials', 'Pop anthems worth repeating.', [15, 16, 17, 18, 19, 20]],
-    ['Arijit Singh Radio', 'The voice of modern Bollywood.', [1, 2, 3, 4, 5]],
-  ];
-  return picks.map(([name, description, trackIds], index) => ({
-    id: index + 1,
-    name,
-    description,
-    image: '',
-    owner: 'editorial',
-    remote_id: null,
-    track_ids: trackIds,
-  }));
+  return seedDocument.playlists.map((playlist) => ({ ...playlist }));
 }
 
+hydrateSeed(catalogDocument);
+
+/* --------------------------------------------------------- memory + disk */
+
+/**
+ * Memory is authoritative. Vercel functions have a read-only bundle and
+ * ephemeral /tmp, so we never rely on disk there.
+ */
+const memory = new Map();
+const diskEnabled = !process.env.VERCEL && !process.env.AWS_LAMBDA_FUNCTION_NAME;
 const dataDir = () => process.env.DATA_DIR || join(process.cwd(), '.data');
 
-function readTable(name) {
-  const file = join(dataDir(), `${name}.json`);
+function storageFile(name) {
+  return join(dataDir(), `${name}.json`);
+}
+
+/** Best-effort persistence; a failure must never break a request. */
+function persist(name, rows) {
+  if (!diskEnabled) return;
   try {
-    return JSON.parse(readFileSync(file, 'utf8'));
+    mkdirSync(dataDir(), { recursive: true });
+    writeFileSync(storageFile(name), JSON.stringify(rows));
   } catch {
-    return null;
+    /* read-only or cold filesystem — memory still holds the data */
   }
 }
 
-function writeTable(name, rows) {
-  const dir = dataDir();
-  mkdirSync(dir, { recursive: true });
-  const file = join(dir, `${name}.json`);
-  const temp = `${file}.${process.pid}.tmp`;
-  writeFileSync(temp, JSON.stringify(rows));
-  renameSync(temp, file);
-}
-
-function ensureSeeded() {
-  const existing = readTable('lf_tracks');
-  if (!existing) writeTable('lf_tracks', seedTracks());
-  if (!readTable('lf_playlists')) writeTable('lf_playlists', seedPlaylists());
-  for (const name of TABLES) {
-    if (!readTable(name)) writeTable(name, []);
+function load(name) {
+  if (memory.has(name)) return memory.get(name);
+  let rows = [];
+  if (diskEnabled) {
+    try {
+      const parsed = JSON.parse(readFileSync(storageFile(name), 'utf8'));
+      if (Array.isArray(parsed)) rows = parsed;
+    } catch {
+      /* no file yet, or unreadable — fall through to the seed */
+    }
   }
+  memory.set(name, rows);
+  return rows;
 }
 
-ensureSeeded();
+function save(name, rows) {
+  memory.set(name, rows);
+  persist(name, rows);
+}
+
+function seed() {
+  if (!load('lf_tracks').length) save('lf_tracks', seedTracks());
+  if (!load('lf_playlists').length) save('lf_playlists', seedPlaylists());
+  for (const name of TABLES) load(name);
+}
+
+seed();
+
+/* -------------------------------------------------------------- querying */
 
 let chain = Promise.resolve();
 function mutate(fn) {
@@ -117,16 +110,13 @@ function mutate(fn) {
 function matches(row, filters) {
   return filters.every(({ column, op, value }) => {
     const current = row[column];
-    switch (op) {
-      case 'eq':
-        return current === value;
-      case 'in':
-        return Array.isArray(value) && value.includes(current);
-      case 'like':
-        return typeof current === 'string' && new RegExp(`^${String(value).replace(/%/g, '.*')}$`, 'i').test(current);
-      default:
-        return true;
+    if (op === 'eq') return current === value;
+    if (op === 'in') return Array.isArray(value) && value.includes(current);
+    if (op === 'like') {
+      const pattern = `^${String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*')}$`;
+      return typeof current === 'string' && new RegExp(pattern, 'i').test(current);
     }
+    return true;
   });
 }
 
@@ -138,17 +128,15 @@ class Query {
     this.max = null;
     this.action = 'select';
     this.payload = null;
-    this.options = {};
     this.columns = '*';
-    this.returning = false;
     this.countOnly = false;
+
   }
 
   select(columns = '*', options = {}) {
     this.columns = columns;
     if (options.count) this.countOnly = true;
     if (options.head === false) this.countOnly = false;
-    this.returning = true;
     return this;
   }
   eq(column, value) {
@@ -164,7 +152,6 @@ class Query {
     return this;
   }
   or(expression) {
-    // Supports the `a.eq.x,b.eq.y` form used for listener + editorial playlists.
     this.filters.push({ column: '__or', op: 'or', value: expression });
     return this;
   }
@@ -194,14 +181,9 @@ class Query {
     this.payload = payload;
     return this;
   }
-  /** Alias used when a caller wants to skip the write (no-op payload). */
-  noop() {
-    return this;
-  }
-  upsert(payload, options = {}) {
+  upsert(payload) {
     this.action = 'upsert';
     this.payload = payload;
-    this.options = options;
     return this;
   }
   delete() {
@@ -210,11 +192,10 @@ class Query {
   }
 
   rows() {
-    const rows = readTable(this.table) || [];
-    return rows.filter((row) => {
-      const plain = this.filters.filter((filter) => filter.column !== '__or');
+    const plain = this.filters.filter((filter) => filter.column !== '__or');
+    const or = this.filters.find((filter) => filter.column === '__or');
+    return load(this.table).filter((row) => {
       if (!matches(row, plain)) return false;
-      const or = this.filters.find((filter) => filter.column === '__or');
       if (!or) return true;
       return or.value.split(',').some((clause) => {
         const [column, , value] = clause.split('.');
@@ -232,45 +213,45 @@ class Query {
       if (this.max) rows = rows.slice(0, this.max);
       const count = rows.length;
       if (this.countOnly) return { data: null, error: null, count };
-      if (this.mode) {
-        if (!rows.length && this.mode === 'one') {
-          return { data: null, error: { message: 'No rows returned', code: 'PGRST116' }, count };
-        }
-        return { data: rows[0] || null, error: null, count };
+      if (this.mode === 'one' && !rows.length) {
+        return { data: null, error: { message: 'No rows returned', code: 'PGRST116' }, count };
       }
+      if (this.mode) return { data: rows[0] || null, error: null, count };
       return { data: rows, error: null, count };
     }
 
     return mutate(() => {
-      const current = readTable(this.table) || [];
+      const current = load(this.table);
       const nextId = () => current.reduce((max, row) => Math.max(max, Number(row.id) || 0), 0) + 1;
+      const plain = this.filters.filter((filter) => filter.column !== '__or');
       let result = null;
 
       if (this.action === 'insert') {
         const incoming = Array.isArray(this.payload) ? this.payload : [this.payload];
         const created = incoming.map((row) => ({ id: row.id ?? nextId(), ...row }));
-        writeTable(this.table, [...current, ...created]);
+        save(this.table, [...current, ...created]);
         result = Array.isArray(this.payload) ? created : created[0];
       }
 
       if (this.action === 'update') {
         const updated = [];
         const rows = current.map((row) => {
-          if (!matches(row, this.filters.filter((f) => f.column !== '__or'))) return row;
+          if (!matches(row, plain)) return row;
           const merged = { ...row, ...this.payload };
           updated.push(merged);
           return merged;
         });
-        writeTable(this.table, rows);
+        save(this.table, rows);
         result = Array.isArray(this.payload) ? updated : updated[0] || null;
       }
 
       if (this.action === 'upsert') {
         const incoming = Array.isArray(this.payload) ? this.payload : [this.payload];
+        const key =
+          this.table === 'lf_media' ? 'track_id' : this.table === 'lf_listeners' ? 'owner' : this.table === 'lf_feed_cache' ? 'language' : 'id';
         const rows = [...current];
         const written = [];
         for (const patch of incoming) {
-          const key = this.table === 'lf_media' ? 'track_id' : this.table === 'lf_listeners' ? 'owner' : this.table === 'lf_feed_cache' ? 'language' : 'id';
           const index = rows.findIndex((row) => row[key] === patch[key]);
           if (index >= 0) {
             rows[index] = { ...rows[index], ...patch };
@@ -281,20 +262,19 @@ class Query {
             written.push(created);
           }
         }
-        writeTable(this.table, rows);
+        save(this.table, rows);
         result = Array.isArray(this.payload) ? written : written[0];
       }
 
       if (this.action === 'delete') {
-        const kept = current.filter((row) => !matches(row, this.filters.filter((f) => f.column !== '__or')));
-        writeTable(this.table, kept);
+        save(this.table, current.filter((row) => !matches(row, plain)));
         result = null;
       }
 
-      if (this.mode) {
-        if (!result && this.mode === 'one') return { data: null, error: { message: 'No rows returned', code: 'PGRST116' }, count: 0 };
-        return { data: Array.isArray(result) ? result[0] || null : result, error: null };
+      if (this.mode === 'one' && !result) {
+        return { data: null, error: { message: 'No rows returned', code: 'PGRST116' }, count: 0 };
       }
+      if (this.mode) return { data: Array.isArray(result) ? result[0] || null : result, error: null };
       return {
         data: Array.isArray(result) ? result : result ? [result] : null,
         error: null,
@@ -308,26 +288,27 @@ class Query {
   }
 }
 
-function localStorageClient() {
+export function createLocalClient() {
+  seed();
   return {
     from: (table) => new Query(table),
     rpc: async () => ({ data: null, error: { message: 'rpc is not supported by the local store' } }),
   };
 }
 
-export function createLocalClient() {
-  ensureSeeded();
-  return localStorageClient();
-}
-
 /** Introspection used by /api/diagnostics. */
 export function localStoreInfo() {
-  ensureSeeded();
+  seed();
   return {
-    driver: 'local-json',
-    directory: dataDir(),
-    tracks: (readTable('lf_tracks') || []).length,
-    playlists: (readTable('lf_playlists') || []).length,
-    persisted: process.env.VERCEL ? 'ephemeral (/tmp per instance)' : 'durable (disk)',
+    driver: 'local-memory',
+    tracks: load('lf_tracks').length,
+    playlists: load('lf_playlists').length,
+    persistence: diskEnabled ? 'memory + disk backup' : 'memory only (serverless)',
   };
+}
+
+/** Used by tests to prove cold starts never lose configuration. */
+export function resetLocalStore() {
+  memory.clear();
+  seed();
 }

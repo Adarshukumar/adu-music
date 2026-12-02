@@ -84,7 +84,7 @@ export default function App(){
    setTracks(previous=>[...new Map([...previous,...data.tracks].map(track=>[track.id,track])).values()]);
    setFeedTrackIds(data.track_ids||data.tracks.map(track=>track.id));setFeedPlaylistIds(data.playlists.map(playlist=>playlist.id));
    setPlaylists(previous=>[...new Map([...previous,...data.playlists].map(playlist=>[playlist.id,playlist])).values()]);
-  }).catch(()=>{if(active)setNotice('Live discovery is temporarily unavailable. Your saved music is still here.');});
+  }).catch(()=>{if(active)setError('Your music could not be loaded. Please reload to try again.');});
   return()=>{active=false;};
  },[api,language]);
  useEffect(()=>{
@@ -189,7 +189,7 @@ export default function App(){
   playerReady.current=false;setPlaying(false);
   const next=![153,-1,-2].includes(code)?sourceChoices.current.find(item=>!attempted.current.has(item.video_id)):null;
   if(next){attempted.current.add(next.video_id);pendingSeek.current=progress;setSource({...next,alternatives:sourceChoices.current.filter(i=>i.video_id!==next.video_id),extraction:{status:'unavailable',code:'EMBED_FALLBACK',message:'Trying an alternative artist release in the YouTube player.'}});setPlaybackStatus('buffering');setNotice('Trying another full-length artist release.');return;}
-  playIntent.current=false;setPlaybackStatus('error');setSourceError(lastExtraction.current?.code==='SOURCE_VERIFICATION_REQUIRED'?'YouTube requires verification for server extraction, and browser playback was also refused. The catalog/database are working; this recording is blocked by the music source.':code===153?'YouTube could not verify this browser’s playback identity. Open the artist release directly or retry in the deployed site.':code===101||code===150?'The rights holder has disabled embedded playback for this release. Open it on YouTube.':code===100?'This artist release is no longer available. Please retry the source.':'YouTube could not start this full-length release. Check your connection, content blockers, or regional availability.');
+  playIntent.current=false;setPlaybackStatus('error');setSourceError(lastExtraction.current?.code==='SOURCE_VERIFICATION_REQUIRED'?'YouTube requires verification for server extraction, and browser playback was also refused. The catalog/database are working; this recording is blocked by the music source.':code===153?'YouTube could not verify this browser’s playback identity. Open the artist release directly or retry in the deployed site.':code===101||code===150?'The rights holder has disabled embedded playback for this release. Open it on YouTube.':code===100?'This artist release is no longer available. Please retry the source.':'This recording could not start in the browser. Press retry for another source, or open it directly on YouTube.');
  };
  const onPlayerEnded=()=>{setPlaying(false);if(!playIntent.current){setPlaybackStatus('ready');return;}if(repeat){player.current?.seek(0);setProgress(0);player.current?.play();}else skip();};
  const navigate=(next:string)=>{setView(next);setQuery('');setSearchResults(null);setActivePlaylist(null);window.scrollTo({top:0,behavior:'instant'});};
@@ -220,7 +220,7 @@ export default function App(){
   catch(e){setError((e as Error).message);}
  };
  return <Studio
-  state={{tracks,allTracks,playlists,listener,loading,language,view,query,activePlaylist,current,playing,progress,duration,volume,shuffle,repeat,queueOpen,queue,modal,addTrack,playlistName,busy,error,notice,searchBusy,selectedTracks,playbackStatus,source,sourceError,feedPlaylistIds,hasStarted,videoFit}}
+  state={{tracks,allTracks,playlists,listener,loading,language,view,query,activePlaylist,current,playing,progress,duration,volume,shuffle,repeat,queueOpen,queue,modal,addTrack,playlistName,busy,error,notice,searchBusy,selectedTracks,playbackStatus,source,sourceError,feedPlaylistIds,hasStarted,videoFit,watchUrl:current&&source?.video_id?`https://www.youtube.com/watch?v=${source.video_id}`:null}}
   actions={{setLanguage,setView,setQuery,setVolume,setShuffle,setRepeat,setQueueOpen,setQueue,setModal,setAddTrack,setPlaylistName,setError,setNotice,navigate,openPlaylist,play,toggle,skip,like,createPlaylist,updatePlaylist,addToPlaylist,removeTrack,saveState,api,loadLibrary:refreshLibrary,seek,pause,resume,requestVideoMode,selectSource,toggleVideoFit:()=>setVideoFit(v=>v==='fill'?'fit':'fill')}}
   renderPlayer={presentation=><FullTrackPlayer
    ref={player} track={hasStarted?current:null} source={hasStarted?source:null} presentation={presentation} videoFit={videoFit} status={playbackStatus} error={sourceError}

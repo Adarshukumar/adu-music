@@ -25,7 +25,7 @@ export default defineConfig([
     files: ['api/**/*.js', 'server.mjs', 'scripts/**/*.mjs'],
     extends: [js.configs.recommended],
     languageOptions: {
-      ecmaVersion: 2023,
+      ecmaVersion: 'latest',
       sourceType: 'module',
       globals: { ...globals.node },
     },

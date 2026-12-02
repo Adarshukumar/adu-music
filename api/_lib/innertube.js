@@ -1,8 +1,10 @@
 let browsePromise;let playerPromise;
 export class SourceError extends Error{constructor(message,code='SOURCE_UNAVAILABLE'){super(message);this.code=code;}}
 async function sdk(){return import('youtubei.js');}
+/** Reject after `ms` so a slow upstream can never hold a request open. */
+export function withBudget(promise,ms,label='request'){let timer;const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new SourceError(`${label} timed out.`,'SOURCE_TIMEOUT')),ms);});return Promise.race([promise,timeout]).finally(()=>clearTimeout(timer));}
 const limitedFetch=(input,options={})=>fetch(input,{...options,signal:options.signal||AbortSignal.timeout(12000)});
-export async function browseClient(){if(!browsePromise)browsePromise=sdk().then(({Innertube})=>Innertube.create({retrieve_player:false,generate_session_locally:true,lang:'en',location:'US',fetch:limitedFetch})).catch(error=>{browsePromise=undefined;throw error;});return browsePromise;}
+export async function browseClient(){if(!browsePromise)browsePromise=withBudget(sdk().then(({Innertube})=>Innertube.create({retrieve_player:false,generate_session_locally:true,lang:'en',location:'US',fetch:limitedFetch})),9000,'YouTube Music session').catch(error=>{browsePromise=undefined;throw error;});return browsePromise;}
 export function resizeThumb(url='',size=544){
  if(!url||typeof url!=='string')return '';
  if(url.includes('googleusercontent.com')){
@@ -101,7 +103,8 @@ export function songFromItem(item,{allowLoose=false}={}){
 }
 
 export async function musicSearch(query,{type='song'}={}){
- const client=await browseClient();const response=await client.music.search(query,{type});
+ const client=await browseClient();
+ const response=await withBudget(client.music.search(query,{type}),9000,'YouTube Music search');
  const unique=new Map(),seen=new WeakSet();let visited=0;
  const isVideo=type==='video';
  const visit=(node)=>{if(!node||typeof node!=='object'||seen.has(node)||++visited>1200)return;seen.add(node);const song=songFromItem(node,{allowLoose:isVideo});if(song){unique.set(song.video_id,{...song,media_kind:isVideo?'video':'audio'});return;}if(Array.isArray(node)){node.forEach(visit);return;}for(const key of ['contents','items'])if(node[key])visit(node[key]);};

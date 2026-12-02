@@ -1,11 +1,16 @@
 import supabase from './db-client.js';
 import { route } from './_lib/handler.js';
-import { ApiError } from './_lib/errors.js';
-import { musicSearch, isJunkTrack, officialRank } from './_lib/innertube.js';
+import { LANGUAGES } from './_lib/languages.js';
+import { musicSearch, isJunkTrack, officialRank, withBudget } from './_lib/innertube.js';
 import { normalize } from './_lib/media.js';
 import { saveDiscovered } from './_lib/catalog-store.js';
 
-export const LANGUAGES = ['English', 'Hindi', 'Telugu', 'Tamil'];
+export { LANGUAGES };
+
+/** Background discovery tasks, keyed by language or search query. */
+const inFlight = new Map();
+/** Last successful enrichment, surfaced by /api/diagnostics. */
+export const discovery = new Map();
 
 export function language(value) {
   return LANGUAGES.includes(value) ? value : 'English';
@@ -40,34 +45,44 @@ export default route({
 
     if (cachedOnly) return res.status(200).json(localAnswer());
 
-    if (query.length >= 2 || !inLanguage.length) {
-      try {
-        const discovered = await musicSearch(query.length >= 2 ? query : `${selected} official songs`);
-        if (discovered.length) {
-          const saved = await saveDiscovered(discovered, selected, cached);
-          if (query.length >= 2) return res.status(200).json(saved);
-          const refreshed = await supabase.from('lf_tracks').select('*').order('id').limit(1000);
-          if (refreshed.error) throw refreshed.error;
-          const rows = Array.isArray(refreshed.data) ? refreshed.data : [];
-          return res
-            .status(200)
-            .json(req.query.all === '1' ? rankClean(rows) : rankClean(rows.filter((track) => track.language === selected)));
-        }
-        if (query.length >= 2) return res.status(200).json(matches.slice(0, 30));
-      } catch (error) {
-        const fallback = localAnswer();
-        if (fallback.length) {
-          res.setHeader('X-ListenFree-Notice', 'Live discovery is temporarily unavailable. Your saved catalog is still available.');
-          return res.status(200).json(fallback);
-        }
-        throw new ApiError('YouTube Music discovery is unavailable right now. Please retry shortly.', {
-          status: 503,
-          code: 'DISCOVERY_UNAVAILABLE',
-          cause: error,
+    // Grow the catalogue from live discovery in the background. The listener
+    // never waits for the public internet: we answer from the saved catalogue
+    // immediately and enrichment lands for the next request.
+    const discover = () =>
+      withBudget(musicSearch(query.length >= 2 ? query : `${selected} official songs`), 14000, 'Discovery')
+        .then((discovered) => (discovered.length ? saveDiscovered(discovered, selected, cached) : []))
+        .then((saved) => {
+          if (saved.length) discovery.set(selected, { at: Date.now(), count: saved.length });
+          return saved;
+        })
+        .catch((error) => {
+          console.warn('Discovery skipped:', error.message);
+          return [];
         });
+
+    // A search needs its own results, so it gets one bounded attempt and then
+    // falls back to whatever is stored.
+    if (query.length >= 2) {
+      if (inFlight.size < 3 && !inFlight.has(query)) {
+        const task = discover().finally(() => inFlight.delete(query));
+        inFlight.set(query, task);
+        const saved = await task;
+        if (saved.length) return res.status(200).json(saved);
+      }
+      if (matches.length) {
+        res.setHeader('X-Catalog-Source', 'saved');
+        return res.status(200).json(matches.slice(0, 30));
       }
     }
 
-    return res.status(200).json(query.length >= 2 ? matches.slice(0, 30) : req.query.all === '1' ? rankClean(cached) : inLanguage);
+    // Feed the next page load in the background; never block this one.
+    if (!inFlight.has(selected)) {
+      const task = discover().finally(() => inFlight.delete(selected));
+      inFlight.set(selected, task);
+      task.catch(() => {});
+    }
+
+    res.setHeader('X-Catalog-Source', 'saved');
+    return res.status(200).json(localAnswer());
   },
 });
