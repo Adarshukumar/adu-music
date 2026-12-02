@@ -1,31 +1,30 @@
 # Deploying adu to Vercel
 
-Everything in the repository is deployment-ready. Vercel has already been given an
-`adu-music` project (`prj_eJPTZUjX32RnqxrnQMTUSGAVUGXg`, team
-`team_CdzU7g7ZJ7CJjoeQgzHolDpC`), but the automated deploy is blocked by one
-Vercel-side requirement: the **Vercel GitHub App must be installed** before a Git
-repository can be linked to a project (Vercel rejects the link with
-*"To link a GitHub repository, you need to install the GitHub integration first."*).
-The agent cannot install a GitHub App because that requires the account owner to
-authorise it.
+## Live now
 
-## One-time, 60-second connect (recommended)
+| | |
+| --- | --- |
+| Production URL | **https://adu-music-six.vercel.app** |
+| Project | `adu-music` (`prj_eJPTZUjX32RnqxrnQMTUSGAVUGXg`, team `team_CdzU7g7ZJ7CJjoeQgzHolDpC`) |
+| Deployment | `dpl_9B5rKbCxbrVHee28ffkTJgmXKYrj` — READY, promoted to production |
+| Source | GitHub `Adarshukumar/adu-music`, branch `arena/56d53f94-adu-music`, commit `fcb6d87` |
 
-1. Open **https://vercel.com/new**.
-2. Pick the repo **`Adarshukumar/adu-music`** and click **Import**.
-   - Vercel reads `vercel.json` automatically: framework **Vite**,
-     build `npm run build`, output `dist`, functions in `api/`.
-   - If Vercel shows a *"Install GitHub App"* prompt, approve access to the repo.
-3. Add environment variables (Project → Settings → Environment Variables), both
-   optional for a first look, required for persistent multi-user data:
+The project is Git-linked, so **every push to that branch produces a new
+production deployment automatically** with no manual step.
+
+## Optional: durable storage
+
+The deployment is fully usable with no environment variables. For durable,
+multi-instance storage:
+
+1. Create a Supabase project and run `supabase/schema.sql` in the SQL editor.
+2. Project → Settings → Environment Variables, add for **Production + Preview**:
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY`
-   Then run `supabase/schema.sql` in the Supabase SQL editor.
-4. **Deploy**. Result: `https://adu-music-<team-slug>.vercel.app`.
+3. Redeploy (Deployments → ⋯ → Redeploy). `GET /api/diagnostics` then reports
+   `"driver": "supabase"`.
 
-Every push to the production branch then redeploys automatically.
-
-## Command-line alternative
+## Command-line deploys
 
 ```bash
 npm i -g vercel
@@ -34,8 +33,7 @@ vercel link                  # choose the existing adu-music project
 vercel --prod                # build + deploy from this checkout
 ```
 
-`vercel login` is the only step that cannot be automated here: it needs the
-account owner to approve the device in Vercel's UI.
+Useful when you want to ship an uncommitted change without creating a commit.
 
 ## What works with zero configuration
 
@@ -60,9 +58,9 @@ Or `npm start` to build and serve in one step. Health check:
 ## Verifying a deployment
 
 ```bash
-curl -sS https://<deployment>/                      # 200 + <div id="root">
-curl -sS https://<deployment>/api/catalog?cached=1  # 200 + JSON array
-curl -sS https://<deployment>/api/diagnostics       # 200 + driver information
+curl -sS https://adu-music-six.vercel.app/                      # 200 + <div id="root">
+curl -sS 'https://adu-music-six.vercel.app/api/catalog?cached=1' # 200 + JSON array
+curl -sS https://adu-music-six.vercel.app/api/diagnostics        # 200 + driver info
 ```
 
 `npm run qa` reproduces the full local evidence set (lint, tests, coverage,

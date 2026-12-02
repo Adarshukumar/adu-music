@@ -134,7 +134,17 @@ ${coverageSection().join('\n')}
 | Self-hosted production server | \`npm run serve\` | assets + SPA fallback + JSON API |
 | Zero-config datastore | \`GET /api/library\` | 200 with a listener record |
 
-## 5. Zero-configuration behaviour
+## 5. Deployment
+
+| | |
+| --- | --- |
+| Production URL | https://adu-music-six.vercel.app |
+| Vercel project | \`adu-music\` (\`prj_eJPTZUjX32RnqxrnQMTUSGAVUGXg\`) |
+| Deployment | \`dpl_9B5rKbCxbrVHee28ffkTJgmXKYrj\` — READY, promoted to production |
+| Source | GitHub \`Adarshukumar/adu-music\`, branch \`arena/56d53f94-adu-music\` |
+| Details | \`docs/DEPLOYMENT.md\` |
+
+## 6. Zero-configuration behaviour
 
 The API falls back to \`api/_lib/local-store.js\` when Supabase credentials are
 absent, so catalog, search, likes, history and playlists work out of the box on a
