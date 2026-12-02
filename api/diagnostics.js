@@ -45,7 +45,7 @@ export default route({
     return res.status(200).json({
       database: {
         status: 'ok',
-        driver: isDatabaseConfigured() ? 'supabase' : 'local-json',
+        driver: isDatabaseConfigured() ? 'supabase' : localStoreInfo().driver,
         tracks: catalog.count || 0,
         cachedSources: cache.count || 0,
         ...(isDatabaseConfigured() ? {} : { localStore: localStoreInfo() }),

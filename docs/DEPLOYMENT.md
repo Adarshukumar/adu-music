@@ -6,11 +6,48 @@
 | --- | --- |
 | Production URL | **https://adu-music-six.vercel.app** |
 | Project | `adu-music` (`prj_eJPTZUjX32RnqxrnQMTUSGAVUGXg`, team `team_CdzU7g7ZJ7CJjoeQgzHolDpC`) |
-| Deployment | `dpl_DALeA9PKbjNHMRpiXtWnS9L6Dbp5` — READY, promoted to production |
-| Source | GitHub `Adarshukumar/adu-music`, branch `arena/56d53f94-adu-music`, commit `c6e7e4a` |
+| Deployment | `dpl_8Kd3pukVGyUFRcupHYU9v79vDjMk` — READY, promoted to production |
+| Source | GitHub `Adarshukumar/adu-music`, branch `arena/56d53f94-adu-music`, commit `1aa89ba` |
 
-The project is Git-linked, so **every push to that branch produces a new
-production deployment automatically** with no manual step.
+The project is Git-linked, but automatic deployments are **disabled** on this
+project (`gitProviderOptions.createDeployments`), so a push alone does *not*
+publish anything. Ship with an explicit deployment of the pushed commit:
+
+```bash
+# via the Vercel connector / API
+create_deployment --git-source '{"type":"github","repoId":"1477840411",
+  "ref":"arena/56d53f94-adu-music","sha":"<pushed sha>"}' --target production
+```
+
+Confirm the new deployment reaches `READY` with `readySubstate: PROMOTED` before
+calling it live.
+
+## What ships in the box
+
+A fresh deployment needs **no** environment variables and serves a working app
+immediately:
+
+- `api/data/catalog.json` holds 33 real recordings across Hindi, Telugu, Tamil
+  and English plus five editorial playlists. It is compiled into the function
+  bundle at build time, so it is available even when the filesystem is
+  read-only and the network is blocked.
+- `/api/feed` answers from that catalogue in a few milliseconds and refreshes
+  from YouTube Music in the background.
+- Likes, playlists and history live in the instance memory (or Supabase when
+  configured); they are per-instance and ephemeral without Supabase.
+
+### Growing the catalogue
+
+```bash
+npm run catalog:pull                 # all languages
+npm run catalog:pull -- Hindi        # one language
+```
+
+Run it on a machine with outbound access to `music.youtube.com` (not a locked-
+down CI sandbox). It verifies each recording, de-duplicates, tops up the
+editorial playlists and rewrites `api/data/catalog.json`. If a run discovers
+nothing it exits non-zero and leaves the file untouched. Commit the result and
+deploy to publish it.
 
 ## Optional: durable storage
 

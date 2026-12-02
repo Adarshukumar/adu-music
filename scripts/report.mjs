@@ -133,6 +133,28 @@ ${coverageSection().join('\n')}
 | Dev server + mounted API | \`npm run dev\` | UI 200, \`/api/*\` JSON |
 | Self-hosted production server | \`npm run serve\` | assets + SPA fallback + JSON API |
 | Zero-config datastore | \`GET /api/library\` | 200 with a listener record |
+| Library merge (no data loss) | PUT likes, then recent, then settings | all three retained |
+| Playlist ownership | PUT another listener's playlist | 404, unchanged |
+
+### Verified against the production deployment
+
+Checked directly on \`https://adu-music-six.vercel.app\`:
+
+| Endpoint | Result |
+| --- | --- |
+| \`GET /\` | 200, full homepage with artwork, playlists and tracks |
+| \`GET /api/feed?language=Hindi\` | 200, 10 tracks + 5 playlists, \`provider: Saved catalogue\` |
+| \`GET /api/feed?language=Tamil\` | 200, 8 tracks |
+| \`GET /api/catalog?language=Telugu&cached=1\` | 200, 8 Telugu tracks |
+| \`GET /api/video?id=1\` | 200, resolves Kesariya to \`BddP6PYo2gs\` |
+| \`GET /api/lyrics?id=1\` | 200, real synced Hindi lyrics from LRCLIB |
+| \`GET /api/diagnostics\` | 200, 33 tracks / 5 playlists, memory-only persistence |
+| \`GET /api/diagnostics?discovery=1\` | \`discovery.status: ok, results: 20\` (live YouTube Music search) |
+
+Playback: server-side stream extraction is refused by YouTube from datacenter
+IPs (\`SOURCE_VERIFICATION_REQUIRED\`), which is expected and handled — the app
+plays through the browser YouTube client with alternative-release fallback and an
+"Open source" link.
 
 ## 5. Deployment
 
@@ -140,15 +162,18 @@ ${coverageSection().join('\n')}
 | --- | --- |
 | Production URL | https://adu-music-six.vercel.app |
 | Vercel project | \`adu-music\` (\`prj_eJPTZUjX32RnqxrnQMTUSGAVUGXg\`) |
-| Deployment | \`dpl_DALeA9PKbjNHMRpiXtWnS9L6Dbp5\` — READY, promoted to production |
-| Source | GitHub \`Adarshukumar/adu-music\`, branch \`arena/56d53f94-adu-music\` |
+| Deployment | \`dpl_8Kd3pukVGyUFRcupHYU9v79vDjMk\` — READY, promoted to production |
+| Source | GitHub \`Adarshukumar/adu-music\`, branch \`arena/56d53f94-adu-music\`, commit \`1aa89ba\` |
 | Details | \`docs/DEPLOYMENT.md\` |
 
 ## 6. Zero-configuration behaviour
 
 The API falls back to \`api/_lib/local-store.js\` when Supabase credentials are
 absent, so catalog, search, likes, history and playlists work out of the box on a
-fresh clone or preview deployment. Adding \`NEXT_PUBLIC_SUPABASE_URL\` and
+fresh clone or preview deployment. The shipped \`api/data/catalog.json\` (33
+verified recordings, 5 editorial playlists) is compiled into the function bundle,
+so the feed never depends on a writable filesystem or a reachable network. Adding
+\`NEXT_PUBLIC_SUPABASE_URL\` and
 \`SUPABASE_SERVICE_ROLE_KEY\` (after applying \`supabase/schema.sql\`) switches the
 same handlers to durable Supabase storage. Discovery, full-track playback and
 synced lyrics call YouTube Music / LRCLIB at request time and are verified against
