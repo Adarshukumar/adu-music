@@ -140,7 +140,7 @@ ${coverageSection().join('\n')}
 | --- | --- |
 | Production URL | https://adu-music-six.vercel.app |
 | Vercel project | \`adu-music\` (\`prj_eJPTZUjX32RnqxrnQMTUSGAVUGXg\`) |
-| Deployment | \`dpl_9B5rKbCxbrVHee28ffkTJgmXKYrj\` — READY, promoted to production |
+| Deployment | \`dpl_DALeA9PKbjNHMRpiXtWnS9L6Dbp5\` — READY, promoted to production |
 | Source | GitHub \`Adarshukumar/adu-music\`, branch \`arena/56d53f94-adu-music\` |
 | Details | \`docs/DEPLOYMENT.md\` |
 

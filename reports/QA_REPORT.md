@@ -1,6 +1,6 @@
 # adu QA report
 
-Generated: 2026-12-02T14:50:50.921Z
+Generated: 2026-12-02T14:57:00.210Z
 Commit: local working tree
 Node: v22.22.3
 
@@ -15,13 +15,13 @@ Node: v22.22.3
 
 | Test file | Tests | Passed | Failed | Duration |
 | --- | --- | --- | --- | --- |
-| `api/contract.test.ts` | 22 | 22 | 0 | 213 ms |
+| `api/contract.test.ts` | 22 | 22 | 0 | 277 ms |
 | `api/lib.test.ts` | 18 | 18 | 0 | 8 ms |
 | `api/resolver.test.ts` | 19 | 19 | 0 | 13 ms |
-| `api/server.test.ts` | 8 | 8 | 0 | 88 ms |
-| `ui/app.test.tsx` | 7 | 7 | 0 | 3403 ms |
-| `ui/components.test.tsx` | 3 | 3 | 0 | 84 ms |
-| `ui/lib.test.ts` | 13 | 13 | 0 | 11 ms |
+| `api/server.test.ts` | 8 | 8 | 0 | 95 ms |
+| `ui/app.test.tsx` | 7 | 7 | 0 | 2133 ms |
+| `ui/components.test.tsx` | 3 | 3 | 0 | 74 ms |
+| `ui/lib.test.ts` | 13 | 13 | 0 | 8 ms |
 | **Total** | **90** | **90** | **0** | — |
 
 ## 3. Coverage (`npm run test:coverage`)
@@ -59,7 +59,7 @@ Node: v22.22.3
 | --- | --- |
 | Production URL | https://adu-music-six.vercel.app |
 | Vercel project | `adu-music` (`prj_eJPTZUjX32RnqxrnQMTUSGAVUGXg`) |
-| Deployment | `dpl_9B5rKbCxbrVHee28ffkTJgmXKYrj` — READY, promoted to production |
+| Deployment | `dpl_DALeA9PKbjNHMRpiXtWnS9L6Dbp5` — READY, promoted to production |
 | Source | GitHub `Adarshukumar/adu-music`, branch `arena/56d53f94-adu-music` |
 | Details | `docs/DEPLOYMENT.md` |
 

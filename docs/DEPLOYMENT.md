@@ -6,8 +6,8 @@
 | --- | --- |
 | Production URL | **https://adu-music-six.vercel.app** |
 | Project | `adu-music` (`prj_eJPTZUjX32RnqxrnQMTUSGAVUGXg`, team `team_CdzU7g7ZJ7CJjoeQgzHolDpC`) |
-| Deployment | `dpl_9B5rKbCxbrVHee28ffkTJgmXKYrj` — READY, promoted to production |
-| Source | GitHub `Adarshukumar/adu-music`, branch `arena/56d53f94-adu-music`, commit `fcb6d87` |
+| Deployment | `dpl_DALeA9PKbjNHMRpiXtWnS9L6Dbp5` — READY, promoted to production |
+| Source | GitHub `Adarshukumar/adu-music`, branch `arena/56d53f94-adu-music`, commit `c6e7e4a` |
 
 The project is Git-linked, so **every push to that branch produces a new
 production deployment automatically** with no manual step.
