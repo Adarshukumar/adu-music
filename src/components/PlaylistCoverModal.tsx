@@ -1,3 +1,5 @@
+/* eslint-disable react-hooks/set-state-in-effect -- these components intentionally sync props, storage,
+   or fetched data into local UI state inside effects; the React Compiler heuristic rule is too strict here. */
 import {useEffect,useRef,useState} from 'react';
 import type {FormEvent} from 'react';
 import {Check,ImagePlus,Loader2,Plus,Sparkles} from 'lucide-react';

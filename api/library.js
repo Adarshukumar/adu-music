@@ -1,10 +1,47 @@
 import supabase from './db-client.js';
-import {identity,cors} from './_lib/identity.js';
-export default async function handler(req,res){
- if(cors(req,res))return res.status(204).end();
- try{const owner=await identity(req);
- if(req.method==='GET'){let {data,error}=await supabase.from('lf_listeners').select('*').eq('owner',owner).maybeSingle();if(error)throw error;if(!data){const result=await supabase.from('lf_listeners').upsert({owner,likes:[],recent:[],settings:{quality:'Auto',crossfade:false}}).select('*').single();if(result.error)throw result.error;data=result.data;}return res.status(200).json(data);}
- if(req.method==='PUT'){const {likes,recent,settings}=req.body;const changes={owner};if(Array.isArray(likes))changes.likes=likes.slice(0,2000);if(Array.isArray(recent))changes.recent=recent.slice(0,100);if(settings&&typeof settings==='object')changes.settings=settings;const {data,error}=await supabase.from('lf_listeners').upsert(changes).select('*').single();if(error)throw error;return res.status(200).json(data);}
- return res.status(405).json({error:'Method not allowed'});
- }catch(e){return res.status(500).json({error:e.message});}
+import { route } from './_lib/handler.js';
+import { identity } from './_lib/identity.js';
+import { idList, settings } from './_lib/validation.js';
+
+const DEFAULT_SETTINGS = { quality: 'Auto', crossfade: false };
+
+export async function readListener(owner) {
+  const { data, error } = await supabase
+    .from('lf_listeners')
+    .select('*')
+    .eq('owner', owner)
+    .maybeSingle();
+  if (error) throw error;
+  if (data) return data;
+  const created = await supabase
+    .from('lf_listeners')
+    .upsert({ owner, likes: [], recent: [], settings: DEFAULT_SETTINGS })
+    .select('*')
+    .single();
+  if (created.error) throw created.error;
+  return created.data;
 }
+
+export default route({
+  async GET(req, res) {
+    const owner = await identity(req);
+    return res.status(200).json(await readListener(owner));
+  },
+
+  async PUT(req, res) {
+    const owner = await identity(req);
+    const body = req.body || {};
+    const likes = idList(body.likes, { max: 2000 });
+    const recent = idList(body.recent, { max: 100 });
+    const nextSettings = settings(body.settings);
+
+    const changes = { owner, updated_at: new Date().toISOString() };
+    if (likes !== undefined) changes.likes = likes;
+    if (recent !== undefined) changes.recent = recent;
+    if (nextSettings !== undefined) changes.settings = nextSettings;
+
+    const { data, error } = await supabase.from('lf_listeners').upsert(changes).select('*').single();
+    if (error) throw error;
+    return res.status(200).json(data);
+  },
+});

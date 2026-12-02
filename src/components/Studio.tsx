@@ -16,7 +16,7 @@ import AduLogo from './AduLogo';
 import '../preferences.css';
 type Setter<T>=Dispatch<SetStateAction<T>>;
 export type StudioState={tracks:Track[];allTracks:Track[];playlists:Playlist[];listener:Listener;loading:boolean;language:string;view:string;query:string;activePlaylist:Playlist|null;current:Track|null;playing:boolean;progress:number;duration:number;volume:number;shuffle:boolean;repeat:boolean;queueOpen:boolean;queue:Track[];modal:Modal;addTrack:Track|null;playlistName:string;busy:boolean;error:string;notice:string;searchBusy:boolean;selectedTracks:Track[];playbackStatus:PlaybackStatus;source:FullVideo|null;sourceError:string;feedPlaylistIds:number[];hasStarted:boolean;videoFit:'fill'|'fit'};
-export type StudioActions={setLanguage:Setter<string>;setView:Setter<string>;setQuery:Setter<string>;setVolume:Setter<number>;setShuffle:Setter<boolean>;setRepeat:Setter<boolean>;setQueueOpen:Setter<boolean>;setQueue:Setter<Track[]>;setModal:Setter<Modal>;setAddTrack:Setter<Track|null>;setPlaylistName:Setter<string>;setError:Setter<string>;setNotice:Setter<string>;navigate:(view:string)=>void;openPlaylist:(playlist:Playlist)=>void;play:(track:Track,list?:Track[])=>void;toggle:()=>void;skip:(step?:number)=>void;like:(track:Track)=>void;createPlaylist:(payload:{name:string;description:string;image:string})=>Promise<void>;updatePlaylist:(id:number,payload:{name:string;description:string;image:string})=>Promise<void>;addToPlaylist:(playlist:Playlist)=>void;removeTrack:(track:Track)=>void;saveState:(patch:Partial<Listener>)=>Promise<void>;api:(path:string,method?:string,body?:unknown)=>Promise<any>;loadLibrary:()=>Promise<void>;seek:(time:number)=>void;pause:()=>void;resume:()=>void;requestVideoMode:(enabled:boolean)=>void;selectSource:(choice:FullVideo)=>void;toggleVideoFit:()=>void};
+export type StudioActions={setLanguage:Setter<string>;setView:Setter<string>;setQuery:Setter<string>;setVolume:Setter<number>;setShuffle:Setter<boolean>;setRepeat:Setter<boolean>;setQueueOpen:Setter<boolean>;setQueue:Setter<Track[]>;setModal:Setter<Modal>;setAddTrack:Setter<Track|null>;setPlaylistName:Setter<string>;setError:Setter<string>;setNotice:Setter<string>;navigate:(view:string)=>void;openPlaylist:(playlist:Playlist)=>void;play:(track:Track,list?:Track[])=>void;toggle:()=>void;skip:(step?:number)=>void;like:(track:Track)=>void;createPlaylist:(payload:{name:string;description:string;image:string})=>Promise<void>;updatePlaylist:(id:number,payload:{name:string;description:string;image:string})=>Promise<void>;addToPlaylist:(playlist:Playlist)=>void;removeTrack:(track:Track)=>void;saveState:(patch:Partial<Listener>)=>Promise<void>;api:(path:string,method?:string,body?:unknown)=>Promise<unknown>;loadLibrary:()=>Promise<void>;seek:(time:number)=>void;pause:()=>void;resume:()=>void;requestVideoMode:(enabled:boolean)=>void;selectSource:(choice:FullVideo)=>void;toggleVideoFit:()=>void};
 export default function Studio({state:s,actions:a,renderPlayer}:{state:StudioState;actions:StudioActions;renderPlayer:(mode:'mini'|'lyrics'|'video')=>ReactNode}){
  const [detail,setDetail]=useState<'lyrics'|'video'|null>(null),[ambient,setAmbient]=useState(localStorage.getItem('lf-ambient')!=='off'),[editingPlaylist,setEditingPlaylist]=useState(false);
  const mainRef=useRef<HTMLElement>(null),dockTrackRef=useRef<HTMLDivElement>(null),queueRef=useRef<HTMLElement>(null);
@@ -32,8 +32,12 @@ export default function Studio({state:s,actions:a,renderPlayer}:{state:StudioSta
  const greeting=new Date().getHours()<12?'Good morning':new Date().getHours()<18?'Good afternoon':'Good evening';
  useEffect(()=>{if(s.view==='search')search.current?.focus();},[s.view]);
  useEffect(()=>{localStorage.setItem('lf-ambient',ambient?'on':'off');},[ambient]);
- useEffect(()=>{editorialRow.current?.scrollTo({left:0,behavior:'instant'});quickMixes.current?.scrollTo({left:0,behavior:'instant'});},[s.feedPlaylistIds.join(','),s.language]);
+ const feedPlaylistKey=s.feedPlaylistIds.join(',');
+ // Scroll carousels back to the start when the editorial feed changes.
+ useEffect(()=>{editorialRow.current?.scrollTo({left:0,behavior:'instant'});quickMixes.current?.scrollTo({left:0,behavior:'instant'});},[feedPlaylistKey,s.language]);
  useEffect(()=>{autoOpened.current=null;},[videoAutoPlay,s.current?.id]);
+ // Auto-open the video stage once per track when the listener prefers video mode.
+ // eslint-disable-next-line react-hooks/exhaustive-deps -- guarded by autoOpened ref
  useEffect(()=>{if(videoAutoPlay&&s.current&&s.playing&&autoOpened.current!==s.current.id){autoOpened.current=s.current.id;a.requestVideoMode(true);setDetail('video');}},[videoAutoPlay,s.current?.id,s.playing]);
  useLayoutEffect(()=>{
   if(!mainRef.current||s.loading)return;
@@ -58,6 +62,7 @@ export default function Studio({state:s,actions:a,renderPlayer}:{state:StudioSta
    gsap.fromTo(dockTrackRef.current,{y:9,opacity:0.25},{y:0,opacity:1,duration:0.38,ease:'power3.out',clearProps:'transform,opacity'});
   },dockTrackRef);
   return()=>ctx.revert();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- animate only on track change
  },[s.current?.id]);
  useLayoutEffect(()=>{
   if(!s.queueOpen||!queueRef.current)return;

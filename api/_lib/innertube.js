@@ -60,7 +60,7 @@ export function officialRank(track,query=''){
   else if(tl.startsWith(q)||al.startsWith(q))score+=6;
   else if(tl.includes(q)||al.includes(q))score+=3;
  }
- if(/[🔥💥🎵🎶✨💯]|(\|\s*.*\|)/.test(title))score-=7;
+ if(/[\u{1F525}\u{1F4A5}\u{1F3B5}\u{1F3B6}\u{2728}\u{1F4AF}]|(\|\s*.*\|)/u.test(title))score-=7;
  if(/\b(?:cover|remix|lofi|lo-fi|unplugged|live|mashup|lyrics?)\b/i.test(title)&&(!q||!/\b(?:cover|remix|lofi|lo-fi|unplugged|live|mashup|lyrics?)\b/i.test(q)))score-=6;
  if(image.includes('i.ytimg.com/vi/')&&!track._hasArtistChannel)score-=4;
  return score;
@@ -113,7 +113,7 @@ export async function musicSearch(query,{type='song'}={}){
  return pool
   .map((item,idx)=>({item,rank:officialRank(item,query)-idx*0.25}))
   .sort((a,b)=>b.rank-a.rank)
-  .map(({item:{_hasArtistChannel,_hasAlbum,_channel,...rest}})=>rest)
+  .map(({item:{_hasArtistChannel:_ac,_hasAlbum:_al,_channel:_ch,...rest}})=>rest)
   .slice(0,30);
 }
 async function playbackClient(){if(!playerPromise)playerPromise=sdk().then(({Innertube})=>Innertube.create({retrieve_player:false,generate_session_locally:true,lang:'en',location:'US',fetch:limitedFetch})).catch(error=>{playerPromise=undefined;throw error;});return playerPromise;}

@@ -23,3 +23,8 @@ dist-ssr
 *.sln
 *.sw?
 .vite-source-tags.js
+
+# QA artifacts: keep the human-readable report + summaries, ignore bulky HTML
+reports/coverage/
+coverage/
+.vercel
