@@ -24,7 +24,7 @@ export default route({
     const stored = await supabase.from('lf_tracks').select('*').order('id').limit(1000);
     if (stored.error) throw stored.error;
 
-    const cached = stored.data || [];
+    const cached = Array.isArray(stored.data) ? stored.data : [];
     const words = normalize(query).split(' ').filter(Boolean);
     const matches = rankClean(
       cached.filter((track) => words.every((word) => normalize(track.title + ' ' + track.artist).includes(word))),
@@ -34,9 +34,11 @@ export default route({
     const cachedOnly = req.query.cached === '1';
     res.setHeader('X-Catalog-Provider', 'YouTube Music / InnerTube');
 
-    if (cachedOnly) {
-      return res.status(200).json(req.query.all === '1' ? rankClean(cached) : inLanguage);
-    }
+    // Answering purely from the stored catalogue (search, filters, offline).
+    const localAnswer = () =>
+      query.length >= 2 ? matches.slice(0, 30) : req.query.all === '1' ? rankClean(cached) : inLanguage;
+
+    if (cachedOnly) return res.status(200).json(localAnswer());
 
     if (query.length >= 2 || !inLanguage.length) {
       try {
@@ -46,13 +48,14 @@ export default route({
           if (query.length >= 2) return res.status(200).json(saved);
           const refreshed = await supabase.from('lf_tracks').select('*').order('id').limit(1000);
           if (refreshed.error) throw refreshed.error;
+          const rows = Array.isArray(refreshed.data) ? refreshed.data : [];
           return res
             .status(200)
-            .json(req.query.all === '1' ? rankClean(refreshed.data) : rankClean(refreshed.data.filter((track) => track.language === selected)));
+            .json(req.query.all === '1' ? rankClean(rows) : rankClean(rows.filter((track) => track.language === selected)));
         }
         if (query.length >= 2) return res.status(200).json(matches.slice(0, 30));
       } catch (error) {
-        const fallback = query.length >= 2 ? matches : req.query.all === '1' ? rankClean(cached) : inLanguage;
+        const fallback = localAnswer();
         if (fallback.length) {
           res.setHeader('X-ListenFree-Notice', 'Live discovery is temporarily unavailable. Your saved catalog is still available.');
           return res.status(200).json(fallback);

@@ -1,38 +1,47 @@
 import { createClient } from '@supabase/supabase-js';
 import { triggerRestore } from './db-wake.js';
-import { ConfigError, isDatabaseConfigured } from './_lib/errors.js';
+import { isDatabaseConfigured } from './_lib/errors.js';
+import { createLocalClient } from './_lib/local-store.js';
 
 let client;
+let clientKey;
 
+/**
+ * Data client.
+ *
+ * When Supabase credentials are configured we use Supabase (durable,
+ * multi-instance). Otherwise we fall back to the zero-configuration local
+ * store so a fresh clone or a preview deployment is fully usable: discovery,
+ * playback, likes, history and playlists all work without any setup.
+ *
+ * The Supabase client is created lazily so a missing/invalid URL surfaces as a
+ * handled query error instead of crashing the serverless function at import.
+ */
 function getClient() {
-  if (client) return client;
+  // Re-create the client when the backing configuration changes (different
+  // credentials or a different local data directory), so long-lived processes
+  // and test suites never read through a stale cache.
+  const key = isDatabaseConfigured()
+    ? `supabase:${process.env.NEXT_PUBLIC_SUPABASE_URL}`
+    : `local:${process.env.DATA_DIR || ''}`;
+  if (client && clientKey === key) return client;
+  clientKey = key;
   if (!isDatabaseConfigured()) {
-    throw new ConfigError();
+    client = createLocalClient();
+    return client;
   }
-  client = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.SUPABASE_SERVICE_ROLE_KEY,
-    {
-      global: {
-        fetch: async (url, options) => {
-          const res = await fetch(url, options);
-          if (!res.ok && res.status >= 500) triggerRestore();
-          return res;
-        },
+  client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
+    global: {
+      fetch: async (url, options) => {
+        const res = await fetch(url, options);
+        if (!res.ok && res.status >= 500) triggerRestore();
+        return res;
       },
-    }
-  );
+    },
+  });
   return client;
 }
 
-/**
- * Lazy Supabase client.
- *
- * createClient() throws synchronously when the URL/key are missing, which used
- * to crash every serverless function at import time and return an opaque 500.
- * The proxy defers that work until the first query, so handlers can catch the
- * ConfigError and respond with a clear 503 JSON message instead.
- */
 const supabase = new Proxy(
   {},
   {

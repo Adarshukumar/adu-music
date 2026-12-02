@@ -1,92 +1,232 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createReq, createRes, VALID_LISTENER } from '../helpers/mock-vercel';
 
 /**
- * Contract tests for the shared serverless API layer.
- * These run with NO Supabase credentials present, which must produce a clear
- * JSON 503 instead of an import-time crash or an opaque 500.
+ * Contract tests for the serverless API, exercised through the real route
+ * handlers with an isolated temporary datastore (no Supabase credentials).
  */
-const saved = { url: process.env.NEXT_PUBLIC_SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY };
+const saved = {
+  url: process.env.NEXT_PUBLIC_SUPABASE_URL,
+  key: process.env.SUPABASE_SERVICE_ROLE_KEY,
+  dataDir: process.env.DATA_DIR,
+};
 
 beforeEach(() => {
   delete process.env.NEXT_PUBLIC_SUPABASE_URL;
   delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'adu-contract-'));
 });
 
 afterEach(() => {
-  if (saved.url === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
-  else process.env.NEXT_PUBLIC_SUPABASE_URL = saved.url;
-  if (saved.key === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
-  else process.env.SUPABASE_SERVICE_ROLE_KEY = saved.key;
+  for (const [key, value] of [
+    ['NEXT_PUBLIC_SUPABASE_URL', saved.url],
+    ['SUPABASE_SERVICE_ROLE_KEY', saved.key],
+    ['DATA_DIR', saved.dataDir],
+  ]) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
 });
 
 async function callRoute(path: string, reqInit: Parameters<typeof createReq>[1] = {}) {
   const mod = await import(path);
   const handler = mod.default as (req: unknown, res: unknown) => Promise<unknown>;
-  const req = createReq('/api/' + path, reqInit);
+  const req = createReq('/' + path.replace(/^\.\.\/\.\.\//, ''), reqInit);
   const res = createRes();
   await handler(req, res);
   return res;
 }
 
-const databaseBackedRoutes = [
-  '../../api/catalog.js',
-  '../../api/feed.js',
-  '../../api/library.js',
-  '../../api/playlists.js',
-  '../../api/diagnostics.js',
-];
+const listener = { 'x-listener-id': VALID_LISTENER };
 
-describe('API contract: unconfigured database', () => {
-  for (const routePath of databaseBackedRoutes) {
-    it(`${routePath.split('/').pop()} answers 503 BACKEND_NOT_CONFIGURED with JSON`, async () => {
-      const res = await callRoute(routePath, { headers: { 'x-listener-id': VALID_LISTENER } });
-      expect(res.statusCode).toBe(503);
-      expect(res.headers['content-type']).toBeUndefined(); // set by the platform adapter
-      expect(res.body).toMatchObject({ code: 'BACKEND_NOT_CONFIGURED' });
-      expect(typeof (res.body as { error: string }).error).toBe('string');
-    });
-  }
-
-  it('CORS preflight is answered with 204 and the listener header allowed', async () => {
+describe('HTTP contract', () => {
+  it('answers CORS preflight with 204 and allows the listener header', async () => {
     const res = await callRoute('../../api/library.js', { method: 'OPTIONS' });
     expect(res.statusCode).toBe(204);
     expect(res.headers['access-control-allow-origin']).toBe('*');
     expect(res.headers['access-control-allow-headers']).toContain('X-Listener-Id');
   });
 
-  it('unsupported methods get 405 with an Allow header', async () => {
+  it('answers unsupported methods with 405 and an Allow header', async () => {
     const res = await callRoute('../../api/catalog.js', { method: 'DELETE' });
     expect(res.statusCode).toBe(405);
     expect(res.headers.allow).toContain('GET');
     expect(res.body).toMatchObject({ code: 'METHOD_NOT_ALLOWED' });
   });
 
-  it('invalid listener ids fail fast with 400 before touching the database', async () => {
+  it('marks API responses no-store', async () => {
+    const res = await callRoute('../../api/library.js', { headers: listener });
+    expect(res.headers['cache-control']).toBe('no-store');
+  });
+
+  it('rejects malformed listener ids with 400 INVALID_LISTENER', async () => {
     const res = await callRoute('../../api/library.js', { headers: { 'x-listener-id': 'not-a-uuid' } });
     expect(res.statusCode).toBe(400);
     expect(res.body).toMatchObject({ code: 'INVALID_LISTENER' });
   });
 
-  it('missing listener ids are rejected as well', async () => {
+  it('rejects missing listener ids', async () => {
     const res = await callRoute('../../api/playlists.js', { method: 'GET' });
     expect(res.statusCode).toBe(400);
     expect((res.body as { code: string }).code).toBe('INVALID_LISTENER');
   });
+});
 
-  it('API responses are marked no-store', async () => {
-    const res = await callRoute('../../api/library.js', { headers: { 'x-listener-id': VALID_LISTENER } });
-    expect(res.headers['cache-control']).toBe('no-store');
+describe('zero-configuration library', () => {
+  it('creates and returns a listener with default settings', async () => {
+    const res = await callRoute('../../api/library.js', { headers: listener });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toMatchObject({ owner: VALID_LISTENER, likes: [], recent: [] });
+    expect((res.body as { settings: { quality: string } }).settings.quality).toBe('Auto');
   });
 
-  it('video route validates the track lookup against the database first', async () => {
-    const res = await callRoute('../../api/video.js', { query: { id: '1' } });
-    expect(res.statusCode).toBe(503);
-    expect((res.body as { code: string }).code).toBe('BACKEND_NOT_CONFIGURED');
+  it('persists likes and recent history for the same listener', async () => {
+    await callRoute('../../api/library.js', {
+      method: 'PUT',
+      headers: listener,
+      body: { likes: [1, 2, '3', -5], recent: [2, 2, 1] },
+    });
+    const res = await callRoute('../../api/library.js', { headers: listener });
+    expect((res.body as { likes: number[] }).likes).toEqual([1, 2, 3]);
+    expect((res.body as { recent: number[] }).recent).toEqual([2, 1]);
   });
 
-  it('lyrics route requires a database-backed track', async () => {
+  it('keeps libraries separate per listener', async () => {
+    const other = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+    await callRoute('../../api/library.js', { method: 'PUT', headers: listener, body: { likes: [7] } });
+    const res = await callRoute('../../api/library.js', { headers: { 'x-listener-id': other } });
+    expect((res.body as { likes: number[] }).likes).toEqual([]);
+  });
+
+  it('rejects invalid library payloads with 400 VALIDATION_ERROR', async () => {
+    const res = await callRoute('../../api/library.js', {
+      method: 'PUT',
+      headers: listener,
+      body: { likes: 'nope' },
+    });
+    expect(res.statusCode).toBe(400);
+    expect((res.body as { code: string }).code).toBe('VALIDATION_ERROR');
+  });
+
+  it('creates, lists, updates and deletes playlists', async () => {
+    const created = await callRoute('../../api/playlists.js', {
+      method: 'POST',
+      headers: listener,
+      body: { name: 'Focus', description: 'Deep work', track_ids: [1, 2] },
+    });
+    expect(created.statusCode).toBe(201);
+    const playlist = created.body as { id: number; name: string; track_ids: number[] };
+    expect(playlist.name).toBe('Focus');
+    expect(playlist.track_ids).toEqual([1, 2]);
+
+    const listed = await callRoute('../../api/playlists.js', { headers: listener });
+    expect((listed.body as unknown[]).length).toBeGreaterThanOrEqual(5); // 4 editorial + new
+
+    const updated = await callRoute('../../api/playlists.js', {
+      method: 'PUT',
+      headers: listener,
+      body: { id: playlist.id, name: 'Deep Focus', track_ids: [3] },
+    });
+    expect(updated.statusCode).toBe(200);
+    expect((updated.body as { name: string }).name).toBe('Deep Focus');
+
+    const removed = await callRoute('../../api/playlists.js', {
+      method: 'DELETE',
+      headers: listener,
+      body: { id: playlist.id },
+    });
+    expect(removed.statusCode).toBe(200);
+    const after = await callRoute('../../api/playlists.js', { headers: listener });
+    expect((after.body as { id: number }[]).some((item) => item.id === playlist.id)).toBe(false);
+  });
+
+  it('refuses to edit editorial playlists', async () => {
+    const res = await callRoute('../../api/playlists.js', {
+      method: 'PUT',
+      headers: listener,
+      body: { id: 1, name: 'Hijacked' },
+    });
+    expect(res.statusCode).toBe(404);
+  });
+
+  it('requires a playlist name on create', async () => {
+    const res = await callRoute('../../api/playlists.js', {
+      method: 'POST',
+      headers: listener,
+      body: { name: '   ' },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('rejects oversized cover images with 413', async () => {
+    const res = await callRoute('../../api/playlists.js', {
+      method: 'POST',
+      headers: listener,
+      body: { name: 'Huge art', image: 'https://cdn.example.com/' + 'a'.repeat(450001) },
+    });
+    expect(res.statusCode).toBe(413);
+    expect((res.body as { code: string }).code).toBe('IMAGE_TOO_LARGE');
+  });
+});
+
+describe('zero-configuration catalog', () => {
+  it('returns the seeded catalog for a language', async () => {
+    const res = await callRoute('../../api/catalog.js', { query: { cached: '1', language: 'Tamil' } });
+    expect(res.statusCode).toBe(200);
+    const rows = res.body as { title: string; language: string }[];
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((row) => row.language === 'Tamil')).toBe(true);
+  });
+
+  it('supports local search when discovery is unavailable', async () => {
+    const res = await callRoute('../../api/catalog.js', { query: { cached: '1', q: 'kesariya' } });
+    expect(res.statusCode).toBe(200);
+    expect((res.body as { title: string }[]).some((row) => row.title === 'Kesariya')).toBe(true);
+  });
+
+  it('normalises unknown languages to English', async () => {
+    const res = await callRoute('../../api/catalog.js', { query: { cached: '1', language: 'Klingon' } });
+    const rows = res.body as { language: string }[];
+    expect(rows.every((row) => row.language === 'English')).toBe(true);
+  });
+
+  it('serves the whole catalog with all=1', async () => {
+    const res = await callRoute('../../api/catalog.js', { query: { cached: '1', all: '1' } });
+    expect((res.body as unknown[]).length).toBe(20);
+  });
+});
+
+describe('zero-configuration media routes', () => {
+  it('returns lyrics not_found without crashing when the track has no lyrics', async () => {
     const res = await callRoute('../../api/lyrics.js', { query: { id: '1' } });
-    expect(res.statusCode).toBe(503);
+    expect([200, 502]).toContain(res.statusCode);
+    if (res.statusCode === 200) expect((res.body as { status: string }).status).toBeDefined();
+  }, 20000);
+
+  it('404s lyrics for an unknown track', async () => {
+    const res = await callRoute('../../api/lyrics.js', { query: { id: '99999' } });
+    expect(res.statusCode).toBe(404);
+    expect((res.body as { code: string }).code).toBe('SONG_NOT_FOUND');
+  });
+
+  it('404s video resolution for an unknown track', async () => {
+    const res = await callRoute('../../api/video.js', { query: { id: '99999' } });
+    expect(res.statusCode).toBe(404);
+  });
+
+  it('rejects stream requests whose recording does not belong to the track', async () => {
+    const res = await callRoute('../../api/stream.js', { query: { id: '1', video: 'zzzzzzzzzzz' } });
+    expect(res.statusCode).toBe(400);
+    expect((res.body as { code: string }).code).toBe('RECORDING_MISMATCH');
+  });
+
+  it('reports diagnostics for the active driver', async () => {
+    const res = await callRoute('../../api/diagnostics.js');
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toMatchObject({ database: { status: 'ok', driver: 'local-json' } });
+    expect((res.body as { database: { tracks: number } }).database.tracks).toBe(20);
   });
 });

@@ -1,12 +1,12 @@
 # adu QA report
 
-Generated: 2026-12-02T14:38:33.454Z
+Generated: 2026-12-02T14:45:23.412Z
 Commit: local working tree
 Node: v22.22.3
 
 ## 1. Static analysis (`npm run lint`)
 
-- Files scanned: **48**
+- Files scanned: **50**
 - Errors: **0**
 - Warnings: **0**
 - Result: ✅ clean
@@ -15,30 +15,32 @@ Node: v22.22.3
 
 | Test file | Tests | Passed | Failed | Duration |
 | --- | --- | --- | --- | --- |
-| `api/contract.test.ts` | 12 | 12 | 0 | 180 ms |
-| `api/lib.test.ts` | 18 | 18 | 0 | 9 ms |
+| `api/contract.test.ts` | 22 | 22 | 0 | 213 ms |
+| `api/lib.test.ts` | 18 | 18 | 0 | 8 ms |
 | `api/resolver.test.ts` | 19 | 19 | 0 | 13 ms |
-| `api/server.test.ts` | 7 | 7 | 0 | 98 ms |
-| `ui/components.test.tsx` | 3 | 3 | 0 | 94 ms |
+| `api/server.test.ts` | 8 | 8 | 0 | 88 ms |
+| `ui/app.test.tsx` | 7 | 7 | 0 | 3403 ms |
+| `ui/components.test.tsx` | 3 | 3 | 0 | 84 ms |
 | `ui/lib.test.ts` | 13 | 13 | 0 | 11 ms |
-| **Total** | **72** | **72** | **0** | — |
+| **Total** | **90** | **90** | **0** | — |
 
 ## 3. Coverage (`npm run test:coverage`)
 
 | Scope | Lines | Functions | Branches | Statements |
 | --- | --- | --- | --- | --- |
-| total | 39.69% | 54.41% | 68.08% | 39.69% |
-| api/catalog.js | 54.83% | 100% | 54.54% | 54.83% |
-| api/feed.js | 24.83% | 66.66% | 40% | 24.83% |
-| api/playlists.js | 36.14% | 33.33% | 66.66% | 36.14% |
-| api/video.js | 27.54% | 50% | 60.34% | 27.54% |
+| total | 55.02% | 73.26% | 69.97% | 55.02% |
+| api/catalog.js | 59.37% | 100% | 73.91% | 59.37% |
+| api/feed.js | 16.33% | 33.33% | 52.94% | 16.33% |
+| api/playlists.js | 97.61% | 100% | 59.37% | 97.61% |
+| api/video.js | 27.86% | 50% | 60.34% | 27.86% |
 | api/_lib/catalog-store.js | 23.52% | 0% | 100% | 23.52% |
 | api/_lib/errors.js | 100% | 100% | 63.63% | 100% |
-| api/_lib/handler.js | 100% | 100% | 66.66% | 100% |
+| api/_lib/handler.js | 100% | 100% | 70% | 100% |
 | api/_lib/identity.js | 100% | 100% | 100% | 100% |
-| api/_lib/innertube.js | 19.44% | 13.33% | 31.25% | 19.44% |
-| api/_lib/media.js | 100% | 50% | 55.55% | 100% |
-| api/_lib/validation.js | 97.22% | 100% | 91.83% | 97.22% |
+| api/_lib/innertube.js | 30.55% | 20% | 32.35% | 30.55% |
+| api/_lib/local-store.js | 95.14% | 87.5% | 75.23% | 95.14% |
+| api/_lib/media.js | 100% | 100% | 56.25% | 100% |
+| api/_lib/validation.js | 97.22% | 100% | 92.85% | 97.22% |
 | src/lib/artwork.ts | 27.46% | 60% | 85.71% | 27.46% |
 | src/lib/media.ts | 100% | 100% | 90.9% | 100% |
 
@@ -49,12 +51,14 @@ Node: v22.22.3
 | TypeScript project build | `npm run build` | exit 0, `dist/` emitted |
 | Dev server + mounted API | `npm run dev` | UI 200, `/api/*` JSON |
 | Self-hosted production server | `npm run serve` | assets + SPA fallback + JSON API |
-| Unconfigured database | `GET /api/library` | 503 `BACKEND_NOT_CONFIGURED` |
+| Zero-config datastore | `GET /api/library` | 200 with a listener record |
 
-## 5. Known external dependency
+## 5. Zero-configuration behaviour
 
-Live catalog, discovery feed, playback and lyrics require a Supabase project with
-`supabase/schema.sql` applied plus `NEXT_PUBLIC_SUPABASE_URL` and
-`SUPABASE_SERVICE_ROLE_KEY`. Without them every route intentionally answers
-`503 BACKEND_NOT_CONFIGURED` and the UI shows a friendly "music is temporarily
-unavailable" notice instead of crashing.
+The API falls back to `api/_lib/local-store.js` when Supabase credentials are
+absent, so catalog, search, likes, history and playlists work out of the box on a
+fresh clone or preview deployment. Adding `NEXT_PUBLIC_SUPABASE_URL` and
+`SUPABASE_SERVICE_ROLE_KEY` (after applying `supabase/schema.sql`) switches the
+same handlers to durable Supabase storage. Discovery, full-track playback and
+synced lyrics call YouTube Music / LRCLIB at request time and are verified against
+the live internet, not in unit tests.

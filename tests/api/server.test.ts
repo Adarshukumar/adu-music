@@ -1,4 +1,7 @@
 import { spawn } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { ChildProcess } from 'node:child_process';
 import { describe, expect, it, beforeAll, afterAll } from 'vitest';
 
@@ -26,7 +29,7 @@ async function waitForServer(url: string, timeoutMs = 20000) {
 beforeAll(async () => {
   server = spawn(process.execPath, ['server.mjs'], {
     cwd: process.cwd(),
-    env: { ...process.env, PORT: String(PORT) },
+    env: { ...process.env, PORT: String(PORT), DATA_DIR: mkdtempSync(join(tmpdir(), 'adu-server-')) },
     stdio: 'ignore',
   });
   await waitForServer(`${base}/`);
@@ -69,13 +72,23 @@ describe('self-hosted production server', () => {
     expect(await res.json()).toHaveProperty('error');
   });
 
-  it('reports the unconfigured backend as JSON 503', async () => {
+  it('serves a working zero-configuration library over HTTP', async () => {
     const res = await fetch(`${base}/api/library`, {
       headers: { 'X-Listener-Id': '3f0c1a7e-9b2d-4c5e-8f1a-2b3c4d5e6f70' },
     });
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.code).toBe('BACKEND_NOT_CONFIGURED');
+    expect(body.owner).toBe('3f0c1a7e-9b2d-4c5e-8f1a-2b3c4d5e6f70');
+    expect(Array.isArray(body.likes)).toBe(true);
+  });
+
+  it('serves the seeded catalogue over HTTP without any configuration', async () => {
+    const res = await fetch(`${base}/api/catalog?cached=1&language=English`);
+    expect(res.status).toBe(200);
+    const rows = await res.json();
+    expect(Array.isArray(rows)).toBe(true);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((row: { language: string }) => row.language === 'English')).toBe(true);
   });
 
   it('serves an SVG favicon from /public', async () => {

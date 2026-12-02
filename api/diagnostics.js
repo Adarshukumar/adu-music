@@ -1,7 +1,8 @@
-import supabase from './db-client.js';
+import supabase, { isDatabaseConfigured } from './db-client.js';
 import { route } from './_lib/handler.js';
 import { loadTrack, cachedMedia } from './_lib/media.js';
 import { extractFullStream } from './_lib/innertube.js';
+import { localStoreInfo } from './_lib/local-store.js';
 
 export default route({
   async GET(req, res) {
@@ -27,9 +28,29 @@ export default route({
         }
       }
     }
+    let discovery = { provider: 'YouTube Music / InnerTube', appleRequests: false, status: 'not_probed' };
+    if (req.query.discovery === '1') {
+      try {
+        const { musicSearch } = await import('./_lib/innertube.js');
+        const rows = await musicSearch('Arijit Singh', { type: 'song' });
+        discovery = { ...discovery, status: rows.length ? 'ok' : 'empty', results: rows.length };
+      } catch (error) {
+        discovery = {
+          ...discovery,
+          status: error?.code === 'SOURCE_RATE_LIMITED' ? 'rate_limited' : 'unavailable',
+          message: error?.message || 'Discovery probe failed',
+        };
+      }
+    }
     return res.status(200).json({
-      database: { status: 'ok', tracks: catalog.count || 0, cachedSources: cache.count || 0 },
-      discovery: { provider: 'YouTube Music / InnerTube', appleRequests: false },
+      database: {
+        status: 'ok',
+        driver: isDatabaseConfigured() ? 'supabase' : 'local-json',
+        tracks: catalog.count || 0,
+        cachedSources: cache.count || 0,
+        ...(isDatabaseConfigured() ? {} : { localStore: localStoreInfo() }),
+      },
+      discovery,
       playback: {
         provider: 'YouTube',
         client: 'InnerTube VISIONOS',

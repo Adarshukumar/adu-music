@@ -132,15 +132,17 @@ ${coverageSection().join('\n')}
 | TypeScript project build | \`npm run build\` | exit 0, \`dist/\` emitted |
 | Dev server + mounted API | \`npm run dev\` | UI 200, \`/api/*\` JSON |
 | Self-hosted production server | \`npm run serve\` | assets + SPA fallback + JSON API |
-| Unconfigured database | \`GET /api/library\` | 503 \`BACKEND_NOT_CONFIGURED\` |
+| Zero-config datastore | \`GET /api/library\` | 200 with a listener record |
 
-## 5. Known external dependency
+## 5. Zero-configuration behaviour
 
-Live catalog, discovery feed, playback and lyrics require a Supabase project with
-\`supabase/schema.sql\` applied plus \`NEXT_PUBLIC_SUPABASE_URL\` and
-\`SUPABASE_SERVICE_ROLE_KEY\`. Without them every route intentionally answers
-\`503 BACKEND_NOT_CONFIGURED\` and the UI shows a friendly "music is temporarily
-unavailable" notice instead of crashing.
+The API falls back to \`api/_lib/local-store.js\` when Supabase credentials are
+absent, so catalog, search, likes, history and playlists work out of the box on a
+fresh clone or preview deployment. Adding \`NEXT_PUBLIC_SUPABASE_URL\` and
+\`SUPABASE_SERVICE_ROLE_KEY\` (after applying \`supabase/schema.sql\`) switches the
+same handlers to durable Supabase storage. Discovery, full-track playback and
+synced lyrics call YouTube Music / LRCLIB at request time and are verified against
+the live internet, not in unit tests.
 `;
 
 writeFileSync(join(reports, 'QA_REPORT.md'), markdown);

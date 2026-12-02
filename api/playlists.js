@@ -74,8 +74,9 @@ export default route({
       .eq('id', id)
       .eq('owner', owner)
       .select('*')
-      .single();
+      .maybeSingle();
     if (error) throw error;
+    if (!data) throw new ApiError('Playlist not found.', { status: 404, code: 'PLAYLIST_NOT_FOUND' });
     return res.status(200).json(data);
   },
 
