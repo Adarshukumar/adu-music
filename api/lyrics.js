@@ -1,4 +1,4 @@
-import supabase from './db-client.js';
+import supabase from './_lib/db-client.js';
 import {cors} from './_lib/identity.js';
 import {loadTrack,cachedMedia,cacheMedia,cleanTitle,cleanArtist,similarity,jsonFetch} from './_lib/media.js';
 function cleanSongTitle(raw=''){return cleanTitle(raw).replace(/\s*[([][^)\]]*(?:from\b|film\s*version|version|audio|video|official|lyric)[^)\]]*[\])]/gi,'').replace(/["'“”‘’]/g,'').trim()||cleanTitle(raw);}

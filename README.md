@@ -253,7 +253,6 @@ All routes live under `/api` and return JSON 🧾. Requests that touch personal 
 | `/api/library` | `GET` · `POST` | 💖 Read or update likes, recent plays and settings |
 | `/api/playlists` | `GET` · `POST` · `PUT` · `DELETE` | 🗂️ Manage playlists and covers |
 | `/api/diagnostics` | `GET` | 🩺 Health check for catalog, cache and music backend |
-| `/api/db-wake` | internal | ⏰ Wakes a paused Supabase project |
 
 ---
 
@@ -262,10 +261,9 @@ All routes live under `/api` and return JSON 🧾. Requests that touch personal 
 ```text
 📦 adu-music/
 ├── 🔌 api/                  # Vercel serverless functions
-│   ├── 🧰 _lib/             # Shared helpers (identity, innertube, media, catalog store)
+│   ├── 🧰 _lib/             # Shared helpers (identity, database client, media, catalog store)
 │   ├── catalog.js  feed.js  video.js  stream.js  lyrics.js
 │   ├── library.js  playlists.js  diagnostics.js
-│   └── db-client.js  db-wake.js
 ├── 🖼️ public/               # Static assets, fonts, licenses, favicon
 ├── ✨ src/
 │   ├── 🧩 components/       # Studio, FullTrackPlayer, TrackExperience, lyrics & video UI

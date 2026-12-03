@@ -1,4 +1,4 @@
-import supabase from '../db-client.js';
+import supabase from './db-client.js';
 import {normalize,cleanTitle,cleanArtist} from './media.js';
 const signature=(title,artist)=>normalize(cleanTitle(title))+'|'+normalize(cleanArtist(artist));
 export async function saveDiscovered(items,language,cached){

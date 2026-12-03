@@ -1,4 +1,4 @@
-import supabase from '../db-client.js';
+import supabase from './db-client.js';
 export async function loadTrack(value){const id=Number(value);if(!Number.isSafeInteger(id)||id<1)return null;const {data,error}=await supabase.from('lf_tracks').select('*').eq('id',id).maybeSingle();if(error)throw error;return data;}
 export async function cachedMedia(id){const {data,error}=await supabase.from('lf_media').select('*').eq('track_id',id).maybeSingle();if(error)throw error;return data;}
 export async function cacheMedia(id,patch){const {data,error}=await supabase.from('lf_media').upsert({track_id:id,...patch}).select('*').single();if(error)throw error;return data;}

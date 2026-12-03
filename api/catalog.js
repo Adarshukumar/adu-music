@@ -1,4 +1,4 @@
-import supabase from './db-client.js';
+import supabase from './_lib/db-client.js';
 import {cors} from './_lib/identity.js';
 import {musicSearch,isJunkTrack,officialRank} from './_lib/innertube.js';
 import {normalize} from './_lib/media.js';

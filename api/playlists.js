@@ -1,4 +1,4 @@
-import supabase from './db-client.js';
+import supabase from './_lib/db-client.js';
 import {identity,cors} from './_lib/identity.js';
 function sanitizeImage(value){
  if(typeof value!=='string')return undefined;

@@ -1,4 +1,4 @@
-import supabase from './db-client.js';
+import supabase from './_lib/db-client.js';
 import {cors} from './_lib/identity.js';
 import {loadTrack,cachedMedia,cacheMedia,cleanTitle,cleanArtist,similarity,normalize} from './_lib/media.js';
 import {musicSearch,extractFullStream} from './_lib/innertube.js';
