@@ -1,4 +1,4 @@
-import supabase from './_lib/db-client.js';
+import supabase, {databaseDriver} from './_lib/db-client.js';
 import {cors} from './_lib/identity.js';
 import {loadTrack,cachedMedia} from './_lib/media.js';
 import {extractFullStream} from './_lib/innertube.js';
@@ -12,6 +12,6 @@ export default async function handler(req,res){
   if(!videoId)probe={status:'not_resolved',message:'Select a recording before probing its media source.'};
   else try{const stream=await extractFullStream(videoId);probe={status:'verified',mediaType:stream.mime,totalBytes:stream.total,duration:stream.duration};}catch(error){probe={status:'blocked',code:error.code||'SOURCE_UNAVAILABLE',message:error.message};}
  }
- return res.status(200).json({database:{status:'ok',tracks:catalog.count||0,cachedSources:cache.count||0},discovery:{provider:'YouTube Music / InnerTube',appleRequests:false},playback:{provider:'YouTube',client:'InnerTube VISIONOS',directStream:'Only selected after start and middle byte-range checks pass',probe,restriction:'Verification, geographic, age, and rights-holder restrictions are not bypassed'},checkedAt:new Date().toISOString()});
+ return res.status(200).json({database:{status:'ok',driver:databaseDriver,tracks:catalog.count||0,cachedSources:cache.count||0},discovery:{provider:'YouTube Music / InnerTube',appleRequests:false},playback:{provider:'YouTube',client:'InnerTube VISIONOS',directStream:'Only selected after start and middle byte-range checks pass',probe,restriction:'Verification, geographic, age, and rights-holder restrictions are not bypassed'},checkedAt:new Date().toISOString()});
  }catch(error){return res.status(503).json({database:{status:'unavailable'},error:'The catalog database could not be reached. Please retry shortly.'});}
 }
