@@ -216,6 +216,17 @@ Open the URL Vite prints (usually 🌐 `http://localhost:5173`).
 
 ## 🗄️ Database
 
+### First-time Supabase setup
+
+A fresh Supabase project needs its tables and starter catalog before the API can serve music. In Supabase, open **SQL Editor → New query**, paste the complete contents of [`supabase/setup.sql`](supabase/setup.sql), and run it. The script is safe to rerun and creates the five `lf_` tables, enables row-level security, and seeds 33 starter tracks plus five editorial playlists.
+
+Then add these values to Vercel under **adu-music → Settings → Environment Variables** for the environments you deploy (Production and Preview):
+
+- `NEXT_PUBLIC_SUPABASE_URL` — Supabase Project URL.
+- `SUPABASE_SERVICE_ROLE_KEY` — the server-side service-role/secret key. Keep it only in Vercel; never commit it or expose it in browser code.
+
+After changing Vercel variables, trigger a new deployment so the functions pick them up. Verify the database/API at `/api/diagnostics`; the catalog endpoint is `/api/catalog?cached=1&all=1`.
+
 adu uses five tables, all prefixed with `lf_`.
 
 | 🗃️ Table | 💡 Purpose |
